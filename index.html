@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCT or cyclic layout</title>
+<meta name="claude:search" content="A rooftop solar design tool that decides whether a 9 by 9 PV array should be wired as plain total-cross-tied (TCT) or as a shade-dispersing cyclic Latin-square layout. The user enters the obstacles on the roof, and the page simulates a year of shadows, computes a row-current index and shows the decision beside a roof plan with moving shadows and row-irradiance bars. Also known as a shade screening calculator or Sudoku PV layout checker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0f1a);--ink:light-dark(#10131a,#e8ecf5);--mute:light-dark(#5b6472,#9aa4b6);--line:light-dark(#dfe4ec,#252c3b);--pv:light-dark(#1740c8,#5b82ff);--pvd:light-dark(#0e2a86,#2b4fc9);--zone:light-dark(#eef2ff,#131a2c);--sun:#ff9f1c;--shade:light-dark(#1d2330,#000000);--ok:light-dark(#1740c8,#7b9bff);--hot:light-dark(#d9480f,#ff8a4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pv);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,4.6vw,48px)}
+header p{margin:6px 0 0;max-width:60ch;opacity:.92}
+header small{font-size:13px;opacity:.85}
+</style>
+<header class="band">
+ <div class="wrap">
+  <div>
+   <h1>TCT or cyclic layout?</h1>
+   <p>Describe the obstacles on your roof. The page simulates a full year of shadows on a 9 × 9 array and tells you whether the shade-dispersing cyclic layout will repay its extra cable.</p>
+  </div>
+  <small>Method: row-current screening index ΔS, cutoffs frozen on 700 training roofs</small>
+ </div>
+</header>
+
+<style>
+main .wrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:18px 20px;border-radius:14px;background:var(--zone)}
+.verdict h2{font-size:clamp(28px,3.6vw,40px)}
+.verdict.cyc h2{color:var(--hot)}.verdict.tct h2{color:var(--ok)}
+.verdict p{margin:22px 0 0;color:var(--mute);grid-column:1/-1}
+.verdict .num{font:600 15px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+.gauge{grid-column:1/-1;position:relative;height:14px;border-radius:7px;background:light-dark(#dde3f0,#222a3d);margin-top:6px}
+.gauge i{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--pv);transition:width .3s}
+.verdict.cyc .gauge i{background:var(--hot)}
+.gauge b{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--ink);border-radius:2px}
+.gauge span{position:absolute;top:18px;font-size:13px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+.plan{margin-top:30px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:light-dark(#f6f7f9,#0f1422)}
+.plan svg{display:block;width:100%;height:auto;max-height:62vh}
+.time{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.time label{display:flex;gap:8px;align-items:center;flex:1 1 220px;font-size:14px;color:var(--mute)}
+.time input[type=range]{flex:1;accent-color:var(--sun);height:44px}
+.time output{font:600 15px "Space Grotesk",sans-serif;color:var(--ink);min-width:6ch}
+.time button{height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--sun);color:#1a1200;font-weight:600;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:0 14px 12px;font-size:13px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{height:36px;padding:0 12px;border:0;background:none;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--pv);color:#fff}
+</style>
+<main class="band" style="padding-top:28px">
+ <div class="wrap">
+  <section aria-label="Result">
+   <div class="verdict" id="verdict">
+    <h2 id="vTitle">Computing…</h2>
+    <div class="num" id="vNum"></div>
+    <div class="gauge" aria-hidden="true"><i id="gFill"></i><b id="gCut"></b><span id="gLab"></span></div>
+    <p id="vText"></p>
+   </div>
+   <div class="plan">
+    <svg id="plan" viewBox="0 0 100 80" role="img" aria-label="Roof plan with the array, obstacles and shadow"></svg>
+    <div class="time">
+     <label for="day">Date <input type="range" id="day" min="0" max="364" value="354"><output id="dayO"></output></label>
+     <label for="hour">Time <input type="range" id="hour" min="6" max="18" value="9"><output id="hourO"></output></label>
+     <button id="play" type="button">Play day</button>
+    </div>
+    <div class="legend">
+     <span style="--c:var(--pv)">module, never shaded</span>
+     <span style="--c:var(--pvd)">darker = shaded more often in the year</span>
+     <span style="--c:rgba(20,24,34,.55)">shadow now</span>
+     <span style="--c:var(--sun)">module shaded now</span>
+     <span class="seg" role="group" aria-label="Electrical row numbers"><button type="button" id="vT" aria-pressed="true">TCT rows</button><button type="button" id="vC" aria-pressed="false">Cyclic rows</button></span>
+    </div>
+   </div>
+  </section>
+
+<style>
+aside{display:grid;gap:18px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin:0;display:grid;gap:12px}
+legend{font:600 17px "Space Grotesk",sans-serif;padding:0 6px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.f label,.ob label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+select,input[type=number]{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+.ob{border-top:1px dashed var(--line);padding-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ob .hd{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.ob .hd button,.add{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer}
+.add{border-color:var(--pv);color:var(--pv);font-weight:600}
+.note{font-size:13px;color:var(--mute);margin:0}
+</style>
+  <aside aria-label="Inputs">
+   <fieldset>
+    <legend>Roof examples</legend>
+    <select id="preset" aria-label="Load an example roof"></select>
+    <p class="note">Load one of the nine reference roofs of the study, then edit it.</p>
+   </fieldset>
+   <fieldset>
+    <legend>Site and array</legend>
+    <div class="f">
+     <label>City<select id="site"><option>Delhi</option><option>Jodhpur</option></select></label>
+     <label>Module<select id="mod"><option value="M450">450 W half-cut</option><option value="M155">154.8 W full-cell</option></select></label>
+     <label>Array height above roof (m)<input type="number" id="h0" min="0.2" max="1.5" step="0.05" value="0.5"></label>
+     <label>Tilt<input type="number" value="25" disabled></label>
+    </div>
+   </fieldset>
+   <fieldset>
+    <legend>Economics</legend>
+    <div class="f">
+     <label>Tariff<select id="tar"><option value="dom">Domestic</option><option value="nondom">Non-domestic, time of day</option></select></label>
+     <label>Cable price<select id="price"><option value="dealer">Dealer</option><option value="list">List</option></select></label>
+     <label style="grid-column:1/-1">Costs counted<select id="cost"><option value="full">Cable, connectors and laying labour</option><option value="cable">Cable only</option></select></label>
+    </div>
+    <p class="note" id="cutNote"></p>
+   </fieldset>
+   <fieldset id="obsF">
+    <legend>Obstacles</legend>
+    <div id="obs"></div>
+    <button type="button" class="add" id="add">Add obstacle</button>
+   </fieldset>
+  </aside>
+ </div>
+</main>
+
+<style>
+.rows .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+@media(max-width:800px){.rows .wrap{grid-template-columns:minmax(0,1fr)}}
+.rows h3{font-size:22px;margin-bottom:4px}
+.rows p{margin:0 0 12px;color:var(--mute);font-size:15px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.bar div{display:grid;gap:2px}
+.bar i{display:block;height:9px;border-radius:5px;background:var(--pv)}
+.bar i.c{background:var(--hot)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
+.big div{background:var(--zone);border-radius:12px;padding:12px}
+.big b{display:block;font:600 clamp(22px,3vw,30px) "Space Grotesk",sans-serif;color:var(--ink)}
+.big span{font-size:13px;color:var(--mute)}
+</style>
+<section class="band rows" style="border-top:1px solid var(--line)">
+ <div class="wrap">
+  <div>
+   <h3>Light on the nine electrical rows, now</h3>
+   <p id="rowsCap">Blue: TCT. Orange: cyclic layout. Equal bars mean equal row currents.</p>
+   <div class="bars" id="bars"></div>
+  </div>
+  <div>
+   <h3>Over the whole year</h3>
+   <p>Irradiance-weighted imbalance of the row light. The cyclic layout pays when it removes more imbalance than the cutoff.</p>
+   <div class="big">
+    <div><b id="kT">–</b><span>imbalance of TCT, S<sub>TCT</sub></span></div>
+    <div><b id="kC">–</b><span>imbalance of cyclic, S<sub>cyc</sub></span></div>
+    <div><b id="kH">–</b><span>sun hours with shade on the array</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.how{background:var(--zone)}
+.how .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px}
+@media(max-width:800px){.how .wrap{grid-template-columns:minmax(0,1fr)}}
+.how h3{font-size:22px;margin-bottom:8px}
+.how ol{margin:0;padding-left:1.2em;display:grid;gap:6px}
+.how table{border-collapse:collapse;width:100%;font-size:14px}
+.how th,.how td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.how td:not(:first-child),.how th:not(:first-child){text-align:right}
+.how p{font-size:14px;color:var(--mute)}
+</style>
+<section class="band how">
+ <div class="wrap">
+  <div>
+   <h3>How the decision is made</h3>
+   <ol>
+    <li>For every sun hour of a typical year (PVGIS), each obstacle box is projected along the sun direction onto the tilted array.</li>
+    <li>A module with any shaded cell gets only diffuse light; the others get the full plane-of-array irradiance.</li>
+    <li>The light of the nine electrical rows is summed for TCT and for the cyclic layout A(i, j) = 1 + [(i − j) mod 9], and the coefficient of variation of the rows is taken each hour.</li>
+    <li>Weighted by irradiance over the year this gives S<sub>TCT</sub> and S<sub>cyc</sub>; their difference is ΔS.</li>
+    <li>If ΔS exceeds the cutoff, the cyclic layout recovers enough energy to repay its extra cable; otherwise TCT is the better choice.</li>
+   </ol>
+   <p>The cutoffs were fitted on 700 simulated Delhi roofs with the full circuit, cable and 25-year NPV model, and tested on roofs never used for fitting, where the rule recovered 95–99.6% of the value of a perfect choice. They apply to a south-facing 9 × 9 array in portrait at 25° tilt; other sizes, orientations or prices need their own cutoff. Jodhpur uses the Delhi cutoffs.</p>
+  </div>
+  <div>
+   <h3>Frozen cutoffs of ΔS</h3>
+   <div style="overflow-x:auto"><table>
+    <thead><tr><th>Module, tariff, costs</th><th>Dealer</th><th>List</th></tr></thead>
+    <tbody id="cutT"></tbody>
+   </table></div>
+   <p>Source: K. D. Bodha, V. Arun and A. Awasthi, “Row-Current Screening for Shade-Dispersing Layouts in Rooftop PV Arrays,” manuscript, 2026.</p>
+  </div>
+ </div>
+</section>
+
+<script>
+// RoofScreen core: annual shading of a 9 x 9 array and the row-current index (Bodha et al.)
+const MODS = {
+  M155: { W: 1.0, H: 2.0, nc: 6, nr: 12, name: "154.8 W full-cell" },
+  M450: { W: 1.038, H: 2.094, nc: 6, nr: 24, name: "450 W half-cut" }
+};
+const TILT = 25, N = 9;
+const CYC = [], TCTL = [];
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { TCTL.push(r); CYC.push(((r - c) % N + N) % N); }
+const EDGES = [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+
+function cells(mod) {
+  const m = MODS[mod], out = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const xs = [], ss = [];
+    for (let cr = 0; cr < m.nr; cr++) for (let cc = 0; cc < m.nc; cc++) {
+      xs.push(c * m.W + (cc + 0.5) * m.W / m.nc); ss.push((N - 1 - r) * m.H + (cr + 0.5) * m.H / m.nr);
+    }
+    out.push({ xs, ss, x0: c * m.W, x1: (c + 1) * m.W, s0: (N - 1 - r) * m.H, s1: (N - r) * m.H });
+  }
+  return out;
+}
+
+function footprint(mod) { const m = MODS[mod]; return { Wa: N * m.W, D: N * m.H * Math.cos(TILT * Math.PI / 180), L: N * m.H }; }
+
+// obstacle {type, edge, dist, pos, a (along edge), b (away), h} -> plan box [x0,x1,y0,y1,h]
+function obsBox(o, mod) {
+  const f = footprint(mod); let a = o.a, b = o.b, pos = o.pos;
+  const Ledge = o.edge === "south" ? f.Wa : f.D;
+  if (o.type === "parapet") { a = Ledge; b = 0.2; pos = Ledge / 2; }
+  if (o.edge === "south") return [pos - a / 2, pos + a / 2, -o.dist - b, -o.dist, o.h];
+  if (o.edge === "east") return [f.Wa + o.dist, f.Wa + o.dist + b, pos - a / 2, pos + a / 2, o.h];
+  return [-o.dist - b, -o.dist, pos - a / 2, pos + a / 2, o.h];
+}
+
+function hull(P) {
+  P = P.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  if (P.length < 3) return P;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  lo.pop(); up.pop(); return lo.concat(up);
+}
+
+// shadow hulls of all boxes on the array plane (x, s) for one sun position
+function shadowHulls(el, az, boxes, H0) {
+  const b = TILT * Math.PI / 180, nrm = [0, -Math.sin(b), Math.cos(b)], ups = [0, Math.cos(b), Math.sin(b)];
+  const e = el * Math.PI / 180, a = az * Math.PI / 180;
+  const s = [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)];
+  const ns = s[1] * nrm[1] + s[2] * nrm[2]; if (ns <= 1e-12) return [];
+  const out = [];
+  for (const [x0, x1, y0, y1, h] of boxes) {
+    const V = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [0, h]) V.push([x, y, z]);
+    const f = V.map(v => v[1] * nrm[1] + (v[2] - H0) * nrm[2]);
+    const pts = [];
+    for (let i = 0; i < 8; i++) if (f[i] >= 0) pts.push([V[i][0] - f[i] / ns * s[0], V[i][1] - f[i] / ns * s[1], V[i][2] - f[i] / ns * s[2]]);
+    for (const [i, j] of EDGES) if (f[i] * f[j] < 0) { const t = f[i] / (f[i] - f[j]); pts.push([0, 1, 2].map(k => V[i][k] + (V[j][k] - V[i][k]) * t)); }
+    if (pts.length < 3) continue;
+    const P2 = pts.map(p => [p[0], p[1] * ups[1] + (p[2] - H0) * ups[2]]);
+    const Hh = hull(P2); if (Hh.length >= 3) out.push(Hh);
+  }
+  return out;
+}
+
+function inHull(H, x, y) {
+  for (let i = 0, n = H.length; i < n; i++) {
+    const [ax, ay] = H[i], [bx, by] = H[(i + 1) % n];
+    if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) <= 0) return false;
+  }
+  return true;
+}
+
+function shadedModules(hulls, CELLS) {
+  const sh = new Uint8Array(81); if (!hulls.length) return sh;
+  const bb = hulls.map(H => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of H) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } return [a, b, c, d]; });
+  for (let p = 0; p < 81; p++) {
+    const m = CELLS[p];
+    for (let k = 0; k < hulls.length && !sh[p]; k++) {
+      const [a, b, c, d] = bb[k]; if (b < m.x0 || a > m.x1 || d < m.s0 || c > m.s1) continue;
+      const H = hulls[k];
+      for (let q = 0; q < m.xs.length; q++) if (inHull(H, m.xs[q], m.ss[q])) { sh[p] = 1; break; }
+    }
+  }
+  return sh;
+}
+
+function rowCV(sh, G, D, lab) {
+  const rows = new Float64Array(9);
+  for (let p = 0; p < 81; p++) rows[lab[p]] += sh[p] ? D : G;
+  let m = 0; for (const v of rows) m += v; m /= 9;
+  if (m <= 0) return { cv: 0, rows };
+  let s = 0; for (const v of rows) s += (v - m) ** 2;
+  return { cv: Math.sqrt(s / 9) / m, rows };
+}
+
+// annual index for one roof
+function annual(wx, obstacles, mod, H0) {
+  const CELLS = cells(mod), boxes = obstacles.map(o => obsBox(o, mod));
+  let gs = 0, nT = 0, nC = 0, shadedH = 0; const freq = new Float64Array(81);
+  for (let i = 0; i < wx.n; i++) {
+    const G = wx.G[i], B = wx.B[i], D = wx.D[i]; gs += G;
+    if (B <= 0 || !boxes.length) continue;
+    const sh = shadedModules(shadowHulls(wx.el[i], wx.az[i], boxes, H0), CELLS);
+    let any = 0; for (let p = 0; p < 81; p++) if (sh[p]) { any = 1; freq[p]++; }
+    if (!any) continue;
+    shadedH++;
+    nT += G * rowCV(sh, G, D, TCTL).cv; nC += G * rowCV(sh, G, D, CYC).cv;
+  }
+  const S_TCT = gs > 0 ? nT / gs : 0, S_CYC = gs > 0 ? nC / gs : 0;
+  return { S_TCT, S_CYC, dS: S_TCT - S_CYC, shadedH, sunH: wx.n, freq: Array.from(freq, v => v / wx.n) };
+}
+
+// frozen cutoffs of the index (Bodha et al., training roofs 0-699, New Delhi, 25-year NPV objective)
+const CUTOFFS = {
+  M155: { dom: { cable: { dealer: 0.014330, list: 0.022702 }, full: { dealer: 0.0213, list: 0.0405 } } },
+  M450: { dom: { cable: { dealer: 0.007904, list: 0.011849 }, full: { dealer: 0.0097, list: 0.0129 } },
+          nondom: { cable: { dealer: 0.005760, list: 0.009712 } } }
+};
+
+if (typeof module !== "undefined") module.exports = { MODS, cells, obsBox, shadowHulls, shadedModules, rowCV, annual, CUTOFFS, CYC, TCTL, footprint };
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const TYPES = { tank: "Water tank", parapet: "Parapet wall", chimney: "Chimney", building: "Building" };
+const DEF = { tank: { a: 2, b: 2, h: 2.5 }, parapet: { a: 9, b: 0.2, h: 1 }, chimney: { a: 0.6, b: 0.6, h: 4 }, building: { a: 20, b: 10, h: 10 } };
+const PRESETS = [
+ ["Tank 2 × 2 × 2.5 m, 1 m south", [{ type: "tank", edge: "south", dist: 1, pos: "mid", a: 2, b: 2, h: 2.5 }]],
+ ["Tank, 2 m south", [{ type: "tank", edge: "south", dist: 2, pos: "mid", a: 2, b: 2, h: 2.5 }]],
+ ["Tank, 4 m south", [{ type: "tank", edge: "south", dist: 4, pos: "mid", a: 2, b: 2, h: 2.5 }]],
+ ["Parapet 1 m high, 0.5 m south", [{ type: "parapet", edge: "south", dist: 0.5, pos: "mid", a: 9, b: 0.2, h: 1 }]],
+ ["Chimney 0.6 × 0.6 × 4 m, 2 m south, centre", [{ type: "chimney", edge: "south", dist: 2, pos: "mid", a: 0.6, b: 0.6, h: 4 }]],
+ ["Chimney, south-east corner", [{ type: "chimney", edge: "south", dist: 2, pos: "end", a: 0.6, b: 0.6, h: 4 }]],
+ ["Chimney, south-west corner", [{ type: "chimney", edge: "south", dist: 2, pos: 0.3, a: 0.6, b: 0.6, h: 4 }]],
+ ["Building 10 m high, 8 m south", [{ type: "building", edge: "south", dist: 8, pos: "mid", a: 20, b: 10, h: 10 }]],
+ ["No obstacle", []]
+];
+let WX = null, st = null, res = null, view = "T", timer = null;
+const S0 = { site: "Delhi", mod: "M450", h0: 0.5, tar: "dom", price: "dealer", cost: "full", obs: [] };
+
+function fixPos(o, mod) { const f = footprint(mod), L = o.edge === "south" ? f.Wa : f.D;
+  if (o.pos === "mid") o.pos = +(L / 2).toFixed(2); else if (o.pos === "end") o.pos = +(L - 0.3).toFixed(2); return o; }
+function load() { try { const s = JSON.parse(localStorage.getItem("roofscreen") || "null"); if (s && s.obs) return s; } catch (e) {}
+  const s = structuredClone(S0); s.obs = PRESETS[0][1].map(o => fixPos({ ...o }, s.mod)); return s; }
+function save() { try { localStorage.setItem("roofscreen", JSON.stringify(st)); } catch (e) {} }
+
+$("preset").innerHTML = '<option value="">Choose an example…</option>' + PRESETS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join("");
+$("preset").onchange = e => { if (e.target.value === "") return; st.obs = PRESETS[+e.target.value][1].map(o => fixPos({ ...o }, st.mod)); drawObs(); run(); };
+
+function drawObs() {
+  $("obs").innerHTML = st.obs.map((o, i) => `<div class="ob" data-i="${i}">
+   <div class="hd"><span>Obstacle ${i + 1}</span><button type="button" data-del="${i}">Remove</button></div>
+   <label>Type<select data-k="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${o.type === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+   <label>Side of the array<select data-k="edge">${["south", "east", "west"].map(k => `<option${o.edge === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
+   <label>Gap to the array (m)<input type="number" data-k="dist" min="0.1" max="30" step="0.1" value="${o.dist}"></label>
+   <label>Height (m)<input type="number" data-k="h" min="0.1" max="40" step="0.1" value="${o.h}"></label>
+   ${o.type === "parapet" ? `<p class="note" style="grid-column:1/-1">Runs along the full side of the array, 0.2 m thick.</p>` : `
+   <label>Length along the side (m)<input type="number" data-k="a" min="0.1" max="60" step="0.1" value="${o.a}"></label>
+   <label>Depth away from it (m)<input type="number" data-k="b" min="0.1" max="40" step="0.1" value="${o.b}"></label>
+   <label style="grid-column:1/-1">Centre position along the side, from the ${o.edge === "south" ? "west" : "south"} end (m)<input type="number" data-k="pos" min="-30" max="60" step="0.1" value="${o.pos}"></label>`}
+  </div>`).join("");
+  $("add").disabled = st.obs.length >= 3; $("add").style.display = st.obs.length >= 3 ? "none" : "";
+}
+$("obs").addEventListener("change", e => { const t = e.target, k = t.dataset.k; if (!k) return; const i = +t.closest(".ob").dataset.i, o = st.obs[i];
+  if (k === "type") { Object.assign(o, DEF[t.value], { type: t.value }); fixPos(Object.assign(o, { pos: "mid" }), st.mod); drawObs(); }
+  else if (k === "edge") { o.edge = t.value; o.pos = "mid"; fixPos(o, st.mod); drawObs(); }
+  else o[k] = Math.max(+t.min, Math.min(+t.max, +t.value || 0));
+  run(); });
+$("obs").addEventListener("click", e => { const d = e.target.dataset.del; if (d === undefined) return; st.obs.splice(+d, 1); drawObs(); run(); });
+$("add").onclick = () => { st.obs.push(fixPos({ type: "tank", edge: "south", dist: 2, pos: "mid", ...DEF.tank }, st.mod)); drawObs(); run(); };
+for (const k of ["site", "mod", "h0", "tar", "price", "cost"]) $(k).addEventListener("change", e => { st[k] = k === "h0" ? Math.max(0.2, Math.min(1.5, +e.target.value || 0.5)) : e.target.value; run(); });
+
+function cutoff() {
+  const c = CUTOFFS[st.mod], t = c[st.tar] ? st.tar : "dom", basis = c[t][st.cost] ? st.cost : "cable";
+  let note = "";
+  if (st.tar === "nondom" && !c.nondom) note = "The non-domestic tariff was calibrated only for the 450 W module; the domestic cutoff is used.";
+  else if (st.tar === "nondom" && st.cost === "full") note = "For the non-domestic tariff only the cable-only cutoff was calibrated; it is used here.";
+  return { v: c[t][basis][st.price], note };
+}
+
+let pend = 0;
+function run() {
+  save(); for (const k of ["site", "mod", "h0", "tar", "price", "cost"]) $(k).value = st[k];
+  $("vTitle").textContent = "Computing…"; clearTimeout(pend);
+  pend = setTimeout(() => { res = annual(WX[st.site], st.obs, st.mod, st.h0); verdict(); drawPlan(); }, 30);
+}
+
+function verdict() {
+  const c = cutoff(), d = res.dS, cyc = d > c.v, v = $("verdict");
+  v.className = "verdict " + (cyc ? "cyc" : "tct");
+  $("vTitle").textContent = cyc ? "Use the cyclic layout" : "Keep the TCT layout";
+  $("vNum").textContent = `ΔS = ${d.toFixed(4)}`;
+  const r = c.v > 0 ? d / c.v : 0, near = Math.abs(d - c.v) < 0.25 * c.v;
+  $("vText").textContent = !st.obs.length || res.shadedH === 0 ? "No obstacle shadow reaches the array in the year, so the extra cable of a dispersing layout cannot be repaid."
+    : near ? `ΔS is close to the cutoff of ${c.v.toFixed(4)}: both layouts give almost the same 25-year value on this roof.`
+    : cyc ? `The cyclic layout removes ${r.toFixed(1)} times the imbalance needed to repay its extra cable.`
+    : d <= 0 ? "Dispersion makes the row currents less equal on this roof, as with a shadow that runs along a diagonal."
+    : `The cyclic layout removes only ${(100 * r).toFixed(0)}% of the imbalance needed to repay its extra cable.`;
+  const mx = Math.max(c.v * 2.5, d * 1.1, 0.001);
+  $("gFill").style.width = Math.max(0, Math.min(100, 100 * d / mx)) + "%";
+  $("gCut").style.left = (100 * c.v / mx) + "%"; $("gLab").style.left = (100 * c.v / mx) + "%"; $("gLab").textContent = `cutoff ${c.v.toFixed(4)}`;
+  $("cutNote").textContent = c.note || `Cutoff used: ${c.v.toFixed(4)}.`;
+  $("kT").textContent = res.S_TCT.toFixed(4); $("kC").textContent = res.S_CYC.toFixed(4);
+  $("kH").textContent = `${res.shadedH} of ${res.sunH}`;
+}
+
+const NS = "http://www.w3.org/2000/svg";
+function hourIndex() { const w = WX[st.site], d = +$("day").value, h = +$("hour").value - 1;
+  for (let i = 0; i < w.n; i++) if (w.d[i] === d && w.h[i] === h) return i; return -1; }
+function drawPlan() {
+  const svg = $("plan"), m = MODS[st.mod], f = footprint(st.mod), cb = Math.cos(25 * Math.PI / 180), CELLS = cells(st.mod);
+  const boxes = st.obs.map(o => obsBox(o, st.mod));
+  let x0 = -3.2, x1 = f.Wa + 2.4, y0 = -1.5, y1 = f.D + 1.5;
+  for (const [a, b, c, d] of boxes) { x0 = Math.min(x0, Math.max(a, -14) - 0.6); x1 = Math.max(x1, Math.min(b, f.Wa + 14) + 0.6); y0 = Math.min(y0, Math.max(c, -14) - 0.6); y1 = Math.max(y1, Math.min(d, f.D + 14) + 0.6); }
+  svg.setAttribute("viewBox", `${x0} ${-y1} ${x1 - x0} ${y1 - y0}`);
+  const w = WX[st.site], i = hourIndex(); let sh = new Uint8Array(81), hulls = [];
+  if (i >= 0 && w.B[i] > 0 && boxes.length) { hulls = shadowHulls(w.el[i], w.az[i], boxes, st.h0); sh = shadedModules(hulls, CELLS); }
+  const lab = view === "T" ? TCTL : CYC, mx = Math.max(...res.freq, 1e-9), sw = (x1 - x0) / 400;
+  let g = `<rect x="${x0}" y="${-y1}" width="${x1 - x0}" height="${y1 - y0}" style="fill:var(--zone)"/>`;
+  for (const [a, b, c, d, h] of boxes) g += `<rect x="${a}" y="${-d}" width="${b - a}" height="${d - c}" style="fill:light-dark(#b9c0cc,#3a4356);stroke:light-dark(#7d8796,#5d6880);stroke-width:${sw}"/>
+    <text x="${Math.max(x0 + 0.5, Math.min(x1 - 0.5, (a + b) / 2))}" y="${-Math.max(y0 + 0.4, Math.min(y1 - 0.4, (c + d) / 2))}" font-size="${(x1 - x0) / 38}" text-anchor="middle" dominant-baseline="middle" fill="var(--ink)" font-family="Inter,sans-serif">${h} m</text>`;
+  for (let p = 0; p < 81; p++) { const q = CELLS[p], t = res.freq[p] / mx, yA = q.s0 * cb, yB = q.s1 * cb;
+    const col = `color-mix(in srgb, var(--pv) ${100 - 70 * t}%, #020614 ${70 * t}%)`;
+    g += `<rect x="${q.x0 + 0.03}" y="${-yB + 0.03}" width="${m.W - 0.06}" height="${yB - yA - 0.06}" rx="0.06" style="fill:${col};stroke:${sh[p] ? "var(--sun)" : "none"};stroke-width:${sh[p] ? sw * 3 : 0}"/>
+      <text x="${(q.x0 + q.x1) / 2}" y="${-(yA + yB) / 2}" font-size="${m.W * 0.42}" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="Space Grotesk,sans-serif" opacity=".9">${lab[p] + 1}</text>`; }
+  for (const H of hulls) g += `<polygon points="${H.map(([x, s]) => `${x},${-s * cb}`).join(" ")}" fill="rgba(10,14,22,.45)" stroke="none"/>`;
+  const L = (x1 - x0) * 0.035, nx = x1 - L * 1.4, ny = -y1 + L * 1.6;
+  g += `<path d="M${nx},${ny - L} l${L * 0.6},${L * 1.6} l${-L * 0.6},${-L * 0.45} l${-L * 0.6},${L * 0.45}z" fill="var(--ink)"/><text x="${nx}" y="${ny + L * 1.6}" font-size="${L * 1.1}" text-anchor="middle" dominant-baseline="hanging" fill="var(--ink)" font-family="Space Grotesk,sans-serif">N</text>`;
+  if (i >= 0) { const e = w.el[i] * Math.PI / 180, a = w.az[i] * Math.PI / 180, R = (x1 - x0) * 0.045, sx = x0 + R * 1.4, sy = -y1 + R * 1.6;
+    g += `<circle cx="${sx}" cy="${sy}" r="${R}" fill="none" stroke="var(--line)" stroke-width="${sw}"/><circle cx="${sx + Math.sin(a) * R * Math.cos(e)}" cy="${sy - Math.cos(a) * R * Math.cos(e)}" r="${R * 0.28}" fill="var(--sun)"/>`; }
+  svg.innerHTML = g;
+  const dt = new Date(2026, 0, 1 + +$("day").value);
+  $("dayO").textContent = dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); $("hourO").textContent = `${String($("hour").value).padStart(2, "0")}:00`;
+  rows(i, sh);
+}
+function rows(i, sh) {
+  const w = WX[st.site];
+  if (i < 0) { $("bars").innerHTML = ""; $("rowsCap").textContent = "The sun is below the horizon at this time."; return; }
+  const G = w.G[i], D = w.D[i], a = rowCV(sh, G, D, TCTL), b = rowCV(sh, G, D, CYC), mx = 9 * G || 1;
+  $("rowsCap").textContent = `Blue: TCT, CV ${a.cv.toFixed(3)}. Orange: cyclic, CV ${b.cv.toFixed(3)}. Plane-of-array irradiance ${Math.round(G)} W/m².`;
+  $("bars").innerHTML = Array.from({ length: 9 }, (_, k) => `<div class="bar"><span>Row ${k + 1}</span><div><i style="width:${100 * a.rows[k] / mx}%"></i><i class="c" style="width:${100 * b.rows[k] / mx}%"></i></div></div>`).join("");
+}
+$("day").oninput = drawPlan; $("hour").oninput = drawPlan;
+$("vT").onclick = () => { view = "T"; $("vT").setAttribute("aria-pressed", "true"); $("vC").setAttribute("aria-pressed", "false"); drawPlan(); };
+$("vC").onclick = () => { view = "C"; $("vC").setAttribute("aria-pressed", "true"); $("vT").setAttribute("aria-pressed", "false"); drawPlan(); };
+$("play").onclick = () => { if (timer) { clearInterval(timer); timer = null; $("play").textContent = "Play day"; return; }
+  $("play").textContent = "Stop"; $("hour").value = 6;
+  timer = setInterval(() => { const h = +$("hour").value + 1; if (h > 18) { clearInterval(timer); timer = null; $("play").textContent = "Play day"; return; } $("hour").value = h; drawPlan(); }, 600); };
+
+$("cutT").innerHTML = [["154.8 W, domestic, cable + connectors + labour", CUTOFFS.M155.dom.full], ["154.8 W, domestic, cable only", CUTOFFS.M155.dom.cable],
+  ["450 W, domestic, cable + connectors + labour", CUTOFFS.M450.dom.full], ["450 W, domestic, cable only", CUTOFFS.M450.dom.cable], ["450 W, non-domestic, cable only", CUTOFFS.M450.nondom.cable]]
+  .map(([n, c]) => `<tr><td>${n}</td><td>${c.dealer.toFixed(4)}</td><td>${c.list.toFixed(4)}</td></tr>`).join("");
+
+st = load(); drawObs();
+fetch("wx.json").then(r => r.json()).then(j => { WX = j; run(); }).catch(() => { $("vTitle").textContent = "Weather data could not be loaded"; });
+}
+</script>
+</body>
+</html>
