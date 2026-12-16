@@ -1,4 +1,4 @@
-# TCT or cyclic layout? · Screen v1.1
+# TCT or cyclic layout? · Screen v1.2
 
 [Open the browser tool](https://naagdant.github.io/tct-or-cyclic/)
 
@@ -10,7 +10,9 @@ Serve this folder over HTTP, for example with `python3 -m http.server 8000`, the
 
 Choose an example or enter up to three obstacles. Examples change obstacles only. Front clearance means the vertical height of the lowest edge above the roof. The gap is horizontal. Use the same roof datum for every obstacle height. Front-edge positions are measured from geographic west. Side-edge positions start at the front. Rear obstacles, stepped racks and non-equator-facing installations are outside the model.
 
-Download result saves a JSON record of the inputs, version, weather source, site and grid coordinates when applicable, array geometry, threshold, margin, monthly indices, annual indices and module shade frequencies. Monthly indices use each month's own irradiance denominator. The decision uses the annual index only. Copy roof link shares configuration in the URL fragment on hosted pages. The coordinates become visible to anyone with the link. Searched cities use the latest full year when reopened, so retain the downloaded record. The browser remembers inputs locally.
+The Recommended Layout card updates with the inputs. View Wiring Diagram pairs physical module positions A1 through I9 with their electrical rows. Highlight any row to trace its nine parallel modules. The nine rows are connected in series. The diagram is a conceptual topology. A qualified designer should verify installation details. Download Report generates a one-page PDF locally with the recommendation, assumptions, obstacle inputs and both diagrams. The diagram and PDF follow the recommendation even when the comparison view shows another layout.
+
+Export JSON saves a JSON record of the inputs, version, weather source, site and grid coordinates when applicable, array geometry, threshold, margin, monthly indices, annual indices and module shade frequencies. Monthly indices use each month's own irradiance denominator. The decision uses the annual index only. Copy roof link shares configuration in the URL fragment on hosted pages. The coordinates become visible to anyone with the link. Searched cities use the latest full year when reopened, so retain the downloaded record. The browser remembers inputs locally.
 
 ## Method and data
 
