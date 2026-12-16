@@ -98,18 +98,23 @@ function rowCV(sh, G, D, lab) {
 // annual index for one roof
 function annual(wx, obstacles, mod, H0) {
   const tilt = wx.tilt ?? TILT, CELLS = cells(mod), boxes = obstacles.map(o => obsBox(o, mod, tilt, wx.south));
+  const months = Array.from({length:12},()=>({weight:0,delta:0}));
+  const year = wx.year || 2001;
   let gs = 0, nT = 0, nC = 0, shadedH = 0; const freq = new Float64Array(81);
   for (let i = 0; i < wx.n; i++) {
     const G = wx.G[i], B = wx.B[i], D = wx.D[i]; gs += G;
+    const month = months[new Date(Date.UTC(year,0,1+wx.d[i])).getUTCMonth()];
+    month.weight += G;
     if (B <= 0 || !boxes.length) continue;
     const sh = shadedModules(shadowHulls(wx.el[i], wx.az[i], boxes, H0, tilt), CELLS);
     let any = 0; for (let p = 0; p < 81; p++) if (sh[p]) { any = 1; freq[p]++; }
     if (!any) continue;
     shadedH++;
-    nT += G * rowCV(sh, G, D, TCTL).cv; nC += G * rowCV(sh, G, D, CYC).cv;
+    const tct = G * rowCV(sh,G,D,TCTL).cv, cyc = G * rowCV(sh,G,D,CYC).cv;
+    nT += tct; nC += cyc; month.delta += tct-cyc;
   }
   const S_TCT = gs > 0 ? nT / gs : 0, S_CYC = gs > 0 ? nC / gs : 0;
-  return { S_TCT, S_CYC, dS: S_TCT - S_CYC, shadedH, sunH: wx.n, freq: Array.from(freq, v => v / wx.n) };
+  return { S_TCT, S_CYC, monthly: months.map(m=>m.weight ? m.delta/m.weight : null), dS: S_TCT - S_CYC, shadedH, sunH: wx.n, freq: Array.from(freq, v => v / wx.n) };
 }
 
 
@@ -143,18 +148,59 @@ function poa(raw, tilt) {
     const bb = Math.max(0, raw.dni[i] * cai), dd = raw.dhi[i] * (1 + cb) / 2 + raw.ghi[i] * 0.2 * (1 - cb) / 2;
     B.push(bb); D.push(dd); G.push(bb + dd); az.push(a);
   }
-  return { n: raw.n, d: raw.d, t: raw.t, el: raw.el, az, G, B, D, tilt, south, src: raw.src };
+  return { year:raw.year, n: raw.n, d: raw.d, t: raw.t, el: raw.el, az, G, B, D, tilt, south, src: raw.src };
 }
-// Open-Meteo archive JSON (timezone=auto, preceding-hour means) -> raw sun-hour record
-function fromOpenMeteo(j) {
-  const off = j.utc_offset_seconds * 1000, H = j.hourly, out = { lat: j.latitude, lon: j.longitude, n: 0, d: [], t: [], el: [], az: [], ghi: [], dni: [], dhi: [], src: "Open-Meteo ERA5, year " + H.time[0].slice(0, 4) };
-  for (let i = 0; i < H.time.length; i++) {
-    const loc = Date.parse(H.time[i] + "Z"), mid = loc - off - 1800000, s = sunpos(mid, j.latitude, j.longitude), g = H.shortwave_radiation[i];
-    if (!(s.el > 0 && g > 0)) continue;
-    const dt = new Date(loc - 1800000), y0 = Date.UTC(dt.getUTCFullYear(), 0, 1);
-    out.d.push(Math.floor((loc - 1800000 - y0) / 86400000)); out.t.push(dt.getUTCHours() + dt.getUTCMinutes() / 60);
-    out.el.push(s.el); out.az.push(s.az); out.ghi.push(g); out.dni.push(H.direct_normal_irradiance[i] || 0); out.dhi.push(H.diffuse_radiation[i] || 0); out.n++;
+// Radiation is a mean over the hour ENDING at each UTC Unix timestamp.
+// Fetch a day on either side so the local calendar year is fully covered.
+function archiveURL(site, year) {
+  const params = new URLSearchParams({
+    latitude: site.lat, longitude: site.lon, models: "era5",
+    start_date: (year - 1) + "-12-31", end_date: (year + 1) + "-01-01",
+    hourly: "shortwave_radiation,direct_normal_irradiance,diffuse_radiation",
+    timezone: "GMT", timeformat: "unixtime"
+  });
+  return "https://archive-api.open-meteo.com/v1/archive?" + params;
+}
+
+function fromOpenMeteo(j, site, year) {
+  const H = j.hourly;
+  if (!site.zone || !Number.isInteger(year) || !Number.isFinite(site.lat) ||
+      !Number.isFinite(site.lon) || !Number.isFinite(j.latitude) ||
+      !Number.isFinite(j.longitude) || j.utc_offset_seconds !== 0) {
+    throw Error("Invalid coordinates or time zone.");
   }
+  const keys = ["shortwave_radiation","direct_normal_irradiance","diffuse_radiation"];
+  const start = Date.UTC(year-1,11,31)/1000, end = Date.UTC(year+1,0,2)/1000;
+  const count = (end-start)/3600;
+  if (!H || !["time", ...keys].every(k => Array.isArray(H[k]) && H[k].length === count)) {
+    throw Error("Incomplete hourly archive.");
+  }
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone:site.zone, year:"numeric", month:"2-digit", day:"2-digit",
+    hour:"2-digit", minute:"2-digit", hourCycle:"h23", timeZoneName:"shortOffset"
+  });
+  const out = {lat:site.lat, lon:site.lon, year, zone:site.zone, grid:[j.latitude,j.longitude],
+    src:"Open-Meteo ERA5 · "+year, n:0, d:[], t:[], el:[], az:[], ghi:[], dni:[], dhi:[],
+    slots:[], url:archiveURL(site,year)};
+  for (let i=0; i<count; ++i) {
+    if (H.time[i] !== start+i*3600) throw Error("Missing or unordered UTC hours.");
+    const mid = H.time[i]*1000-1800000;
+    const p = Object.fromEntries(clock.formatToParts(mid).map(v=>[v.type,v.value]));
+    if (+p.year !== year) continue;
+    if (!keys.every(k=>Number.isFinite(H[k][i]) && H[k][i]>=0)) {
+      throw Error("Missing or invalid radiation in the selected year.");
+    }
+    const d = (Date.UTC(year,+p.month-1,+p.day)-Date.UTC(year,0,1))/86400000;
+    const t = +p.hour+(+p.minute)/60, s = sunpos(mid,site.lat,site.lon);
+    const lit = s.el>0 && H.shortwave_radiation[i]>0;
+    out.slots.push({d,t,ms:mid,label:p.hour+":"+p.minute+" "+p.timeZoneName,
+      index:lit ? out.n : -1, above:s.el>0});
+    if (!lit) continue;
+    out.d.push(d); out.t.push(t); out.el.push(s.el); out.az.push(s.az);
+    out.ghi.push(H.shortwave_radiation[i]); out.dni.push(H.direct_normal_irradiance[i]);
+    out.dhi.push(H.diffuse_radiation[i]); out.n++;
+  }
+  if (!out.n) throw Error("No usable daylight observations.");
   return out;
 }
 
@@ -165,4 +211,4 @@ const CUTOFFS = {
           nondom: { cable: { dealer: 0.005760, list: 0.009712 } } }
 };
 
-if (typeof module !== "undefined") module.exports = { sunpos, poa, fromOpenMeteo, MODS, cells, obsBox, shadowHulls, shadedModules, rowCV, annual, CUTOFFS, CYC, TCTL, footprint };
+if (typeof module !== "undefined") module.exports = { archiveURL, sunpos, poa, fromOpenMeteo, MODS, cells, obsBox, shadowHulls, shadedModules, rowCV, annual, CUTOFFS, CYC, TCTL, footprint };
