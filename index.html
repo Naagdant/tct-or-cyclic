@@ -70,15 +70,32 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap
  <div class="wrap">
   <section aria-label="Result">
    <div class="verdict" id="verdict" role="status" tabindex="-1" aria-live="polite" aria-atomic="true">
-    <strong id="scope"></strong><h2 id="vTitle">Computing…</h2>
+    <strong id="recommended" hidden>Recommended Layout</strong><h2 id="vTitle">Computing…</h2>
     <div class="num" id="vNum"></div>
+    <strong id="advice"></strong>
+    <small id="scope"></small>
     <div id="gauge" hidden class="gauge" aria-hidden="true"><i id="gFill"></i><b id="gCut"></b><span id="gLab"></span></div>
     <p id="vText"></p>
     <small id="basis"></small>
    </div>
    <div id="actions" class="actions" hidden>
-    <button id="download">Download result</button><button id="share">Copy roof link</button>
+    <button id="wiring" aria-haspopup="dialog" aria-controls="diagram">View Wiring Diagram</button>
+    <button id="download">Download Report <small>PDF</small></button>
+    <button id="share">Copy roof link</button>
+    <button id="json">Export JSON</button>
     <span id="feedback" role="status"></span></div>
+   <dialog id="diagram" aria-labelledby="diagramTitle">
+    <div class="dialogTop"><h2 id="diagramTitle"></h2><button id="closeDiagram" autofocus>Close</button></div>
+    <p id="diagramNote"></p>
+    <div class="diagramGrid">
+     <div><h3>Roof positions</h3><p>Each number identifies an electrical row.</p><div id="physical"></div></div>
+     <div><h3>Electrical connections</h3><p>Module IDs refer to the roof positions.</p><div id="electrical"></div></div>
+    </div>
+    <label for="rowPick">Highlight electrical row</label> <select id="rowPick"></select>
+    <p id="rowList" role="status"></p>
+    <p class="note">Conceptual topology only. A qualified PV designer should verify module polarity, ratings, protection and cable routing before installation.</p>
+    <button id="diagramDownload">Download Report (PDF)</button>
+   </dialog>
    <div class="plan" hidden>
     <svg id="plan" viewBox="0 0 100 80" role="img" aria-label="Roof plan with the array, obstacles and shadow"></svg>
     <div class="time">
@@ -218,7 +235,7 @@ select,input[type=number]{height:44px;padding:0 10px;border:1px solid var(--line
     <thead><tr><th>Module, tariff, costs</th><th>Dealer</th><th>List</th></tr></thead>
     <tbody id="cutT"></tbody>
    </table></div>
-   <p>Screen v1.1 · <a href="https://github.com/Naagdant/tct-or-cyclic">Source and tests</a><br>K. D. Bodha, V. Arun and A. Awasthi, “Row-Current Screening for Shade-Dispersing Layouts in Rooftop PV Arrays,” manuscript, 2026.</p>
+   <p>Screen v1.2 · <a href="https://github.com/Naagdant/tct-or-cyclic">Source and tests</a><br>K. D. Bodha, V. Arun and A. Awasthi, “Row-Current Screening for Shade-Dispersing Layouts in Rooftop PV Arrays,” manuscript, 2026.</p>
   </div>
  </div>
 </section>
@@ -259,6 +276,35 @@ summary{cursor:pointer;font-weight:600}
  .time input[type=range]{min-width:74px}
  select{font-size:16px}
  .seg button{padding:0 9px;height:44px}
+}
+#recommended,#advice{grid-column:1/-1}
+#recommended{font-size:17px;letter-spacing:.02em}
+#vTitle{font-size:clamp(32px,4.6vw,54px);letter-spacing:-.025em}
+#vTitle:only-child{font-size:30px}
+#scope{font-weight:600}
+#basis{color:var(--mute)}
+#vText{margin-top:18px;font-size:15px}
+#actions button,#diagram button{font-weight:600;min-height:46px;padding-inline:15px}
+#actions #wiring,#diagramDownload{background:#163eb8;color:white;border:1px solid transparent}
+#actions #download{border-color:var(--pv);background:var(--bg)}
+#download small{font-weight:500;opacity:.85;margin-left:4px}
+#actions #json,#actions #share{background:none;border:0;color:var(--mute);padding-inline:6px;text-decoration:underline;text-underline-offset:3px}
+#diagram{border:1px solid var(--line);border-radius:18px;padding:0 20px 20px;background:var(--bg);color:var(--ink);width:min(920px,96vw);max-height:92dvh}
+#diagram::backdrop{background:rgba(5,13,38,.62)}
+.dialogTop{display:flex;gap:8px;align-items:center;justify-content:space-between;position:sticky;top:0;padding-block:12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.dialogTop h2{font-size:clamp(20px,4vw,28px)}
+#diagram button{cursor:pointer;border-radius:10px}
+#closeDiagram{background:var(--zone);border:1px solid var(--line)}
+.diagramGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-block:14px}
+.diagramGrid p,#rowList,#diagramNote{font-size:14px;margin:8px 0}
+.diagramGrid canvas{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+#rowPick{width:auto}
+#diagramDownload{margin-top:14px}
+@media(max-width:680px){
+ .diagramGrid{grid-template-columns:1fr}
+ #diagram{padding-inline:12px}
+ .actions{display:grid;grid-template-columns:1fr 1fr}
+ #wiring,#download,#feedback{grid-column:1/-1}
 }
 </style>
 <script src="core.js"></script>
