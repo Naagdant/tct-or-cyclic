@@ -1,4 +1,4 @@
-# TCT or cyclic layout? · Screen v1.3
+# TCT or cyclic layout? · Screen v1.4
 
 [Open the browser tool](https://naagdant.github.io/tct-or-cyclic/)
 
@@ -8,9 +8,9 @@ Compare total-cross-tied wiring with a cyclic Latin-square layout for a continuo
 
 Serve this folder over HTTP, for example with `python3 -m http.server 8000`, then open [the local page](http://localhost:8000/). Alternatively run `node standalone.cjs` and open the generated `RoofScreen.html`. The portable file embeds the scripts and typical-year data and needs no connection for Delhi or Jodhpur. Searching other locations requires internet access. Node 20+ is recommended for the build and tests.
 
-Choose an example or enter up to three obstacles. Examples change obstacles only. Front clearance means the vertical height of the lowest edge above the roof. The gap is horizontal. Use the same roof datum for every obstacle height. Front-edge positions are measured from geographic west. Side-edge positions start at the front. Rear obstacles, stepped racks and non-equator-facing installations are outside the model.
+Choose an example or enter up to three obstacles. The first eight examples are the named cases of the study, with an obstacle close to the array; the last five are lightly shaded roofs, the majority among the random rooftops of the study, for which TCT is expected. Examples change obstacles only. Front clearance means the vertical height of the lowest edge above the roof. The gap is horizontal. Use the same roof datum for every obstacle height. Front-edge positions are measured from geographic west. Side-edge positions start at the front. Rear obstacles, stepped racks and non-equator-facing installations are outside the model.
 
-The Recommended Layout card updates with the inputs. View Wiring Diagram pairs physical module positions A1 through I9 with their electrical rows. Highlight any row to trace its nine parallel modules. The nine rows are connected in series. Select a panel to trace both terminals. For electrical row k, the positive terminal belongs to J(k−1) and the negative to Jk. J0 and J9 are the positive and negative array outputs. J1 through J8 each join nine negative terminals to nine positive terminals. The column trace shows one path through these shared connections. A junction label denotes electrical continuity, without specifying a physical connector, protection device or cable route. Installation requires a qualified PV design review.
+The Recommended Layout card updates with the inputs. View Wiring Diagram pairs physical module positions A1 through I9 with their electrical rows. Highlight any row to trace its nine parallel modules. The nine rows are connected in series. Select a panel to trace both terminals. For electrical row k, the negative terminal belongs to J(k−1) and the positive to Jk, the convention of the paper's circuit figures. J0 and J9 are the negative and positive array outputs. J1 through J8 each join nine positive terminals to nine negative terminals. The column trace shows one path through these shared connections. A junction label denotes electrical continuity, without specifying a physical connector, protection device or cable route. Installation requires a qualified PV design review.
 
 Download Report generates a two-page PDF locally with the recommendation, assumptions, obstacle inputs, both diagrams and all 162 terminal assignments. The diagram and PDF follow the recommendation even when the comparison view shows another layout.
 

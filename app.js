@@ -11,11 +11,17 @@ const PRESETS = [
  ["Chimney, south-east corner", [{ type: "chimney", edge: "south", dist: 2, pos: "end", a: 0.6, b: 0.6, h: 4 }]],
  ["Chimney, south-west corner", [{ type: "chimney", edge: "south", dist: 2, pos: 0.3, a: 0.6, b: 0.6, h: 4 }]],
  ["Building 10 m high, 8 m south", [{ type: "building", edge: "south", dist: 8, pos: "mid", a: 20, b: 10, h: 10 }]],
- ["No obstacle", []]
+ ["No obstacle", []],
+ ["Tank 2 × 2 × 2.5 m, 3 m south", [{ type: "tank", edge: "south", dist: 3, pos: "mid", a: 2, b: 2, h: 2.5 }]],
+ ["Parapet 0.6 m high, 0.5 m south", [{ type: "parapet", edge: "south", dist: 0.5, pos: "mid", a: 9, b: 0.2, h: 0.6 }]],
+ ["Building 5 m high, 8 m south", [{ type: "building", edge: "south", dist: 8, pos: "mid", a: 20, b: 10, h: 5 }]],
+ ["Small tank 1 × 1 × 1.5 m, 3 m east", [{ type: "tank", edge: "east", dist: 3, pos: "mid", a: 1, b: 1, h: 1.5 }]]
 ];
+// first eight are the named cases of the study, obstacle close to the array; the rest are lightly shaded roofs
+const GROUPS = [["Named cases of the study", [0, 1, 2, 3, 4, 5, 6, 7]], ["Light shade, typical of most roofs", [8, 9, 10, 11, 12]]];
 let WX = null, st = null, res = null, view = "T", timer = null;
 const S0 = { site: "Delhi", mod: "M450", h0: 0.5, tilt: 25, tar: "dom", price: "dealer", cost: "full", obs: [], city: null };
-const version = "1.3";
+const version = "1.4";
 const ranges = {h0:[.2,1.5],tilt:[5,45],dist:[.1,30],pos:[-30,60],a:[.1,60],b:[.1,40],h:[.1,40]};
 const fields = ["site","mod","h0","tilt","tar","price","cost"];
 const cache = new Map();
@@ -66,7 +72,8 @@ function south() {return st.site==="_other" && st.city?.lat<0;}
 function presets() {
   const front=south()?"north":"south";
   $("preset").replaceChildren(new Option("Custom roof",""),
-    ...PRESETS.map(([s],k)=>new Option(s.replaceAll("south",front),k)));
+    ...GROUPS.map(([g,ks])=>{const o=document.createElement("optgroup");o.label=g;
+      o.append(...ks.map(k=>new Option(PRESETS[k][0].replaceAll("south",front),k)));return o;}));
   $("preset").value=selected;
 }
 $("preset").onchange=()=>{
@@ -399,7 +406,7 @@ function topology(electrical,highlight=-1,selected=-1){
   if(electrical){
     for(let i=0;i<=9;i++){line(52,30+40*i,396,30+40*i);text("J"+i,26,30+40*i,12,"#455976");}
     line(224,18,224,30);line(224,390,224,402);
-    text("+",224,10,18);text("−",224,410,18);
+    text("−",224,10,18);text("+",224,410,18);
   }else{
     text("Rear · "+(south()?"South":"North"),210,13);
     text("Front · "+(south()?"North":"South"),210,405);
@@ -430,20 +437,20 @@ function topology(electrical,highlight=-1,selected=-1){
 }
 function junction(groups,j){
   const terminals=[];
-  if(j>0) terminals.push(groups[j-1].map(p=>moduleID(p)+"−"));
-  if(j<9) terminals.push(groups[j].map(p=>moduleID(p)+"+"));
-  return {name:"J"+j+(j===0?" · Array +":j===9?" · Array −":""),terminals};
+  if(j>0) terminals.push(groups[j-1].map(p=>moduleID(p)+"+"));
+  if(j<9) terminals.push(groups[j].map(p=>moduleID(p)+"−"));
+  return {name:"J"+j+(j===0?" · Array −":j===9?" · Array +":""),terminals};
 }
 function tracePanel(p,{groups,labels}){
   const row=labels[p],col=p%9,id=moduleID(p);
   $("panelPick").value=String(p);
   $("traceRow").textContent="Electrical row "+(row+1);
   const svg=$("pathView");
-  svg.setAttribute("aria-label",id+" positive at J"+row+", negative at J"+(row+1));
+  svg.setAttribute("aria-label",id+" negative at J"+row+", positive at J"+(row+1));
   let html='<path d="M42 42H298" stroke="currentColor" stroke-width="2"/>';
   for(const [k,x] of [[row-1,42],[row,170],[row+1,298]]){
     const panel=groups[k]?.[col],output=panel===undefined;
-    const title=output?(k<0?"Array +":"Array −"):"+ "+moduleID(panel)+" −";
+    const title=output?(k<0?"Array −":"Array +"):"− "+moduleID(panel)+" +";
     html+='<rect x="'+(x-41)+'" y="23" width="82" height="38" rx="6" fill="'+(output?"#344359":colors[k])+'" />'+
       '<text x="'+x+'" y="47" text-anchor="middle" fill="white" font-size="15" font-weight="bold">'+title+'</text>';
   }
@@ -454,7 +461,7 @@ function tracePanel(p,{groups,labels}){
   $("nodes").innerHTML=[row,row+1].map(j=>{
     const {name,terminals}=junction(groups,j);
     const lines=terminals.map(list=>'<p>'+list.map(t=>'<span>'+(t.startsWith(id)?'<mark>'+t+'</mark>':t)+'</span>').join("")+'</p>').join("");
-    return '<div><strong>'+id+(j===row?"+":"−")+' → '+name+'</strong>'+lines+'</div>';
+    return '<div><strong>'+id+(j===row?"−":"+")+' → '+name+'</strong>'+lines+'</div>';
   }).join("");
 }
 function showRows(p){
