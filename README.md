@@ -1,38 +1,33 @@
-# TCT or cyclic layout?
+# TCT or cyclic layout? · Screen v1.1
 
-A browser tool that decides, for a given rooftop, whether a 9 × 9 photovoltaic array should be wired as plain total-cross-tied (TCT) or as the shade-dispersing cyclic Latin-square layout A(i, j) = 1 + [(i − j) mod 9].
+[Open the browser tool](https://naagdant.github.io/tct-or-cyclic/)
 
-Open `index.html` (or the GitHub Pages link), describe the obstacles on the roof, and the page:
+Compare total-cross-tied wiring with a cyclic Latin-square layout for a continuous inclined plane of 9 × 9 portrait PV modules. The screen estimates the annual change in electrical row imbalance. It cannot calculate energy yield, actual row currents, site-specific net present value or guaranteed payback.
 
-1. projects the shadow of each obstacle onto the tilted, equator-facing array for every sun hour of a year: the PVGIS-ERA5 typical year of the study for New Delhi and Jodhpur, or, for any other city in the world, the last full year of hourly ERA5 radiation from the free Open-Meteo API (sun position from the NOAA algorithm, isotropic sky, albedo 0.2);
-2. gives each shaded module diffuse light only and sums the light of the nine electrical rows for TCT and for the cyclic layout;
-3. computes the irradiance-weighted coefficient of variation of the row light, S<sub>TCT</sub> and S<sub>cyc</sub>, and the row-current index ΔS = S<sub>TCT</sub> − S<sub>cyc</sub>;
-4. compares ΔS with a cutoff frozen on 700 training roofs: above the cutoff the cyclic layout repays its extra cable, below it TCT is the better choice.
+## Run and reproduce
 
-No server is needed; everything runs in the browser in well under a second.
+Serve this folder over HTTP, for example with `python3 -m http.server 8000`, then open [the local page](http://localhost:8000/). Alternatively run `node standalone.cjs` and open the generated `RoofScreen.html`. The portable file embeds the scripts and paper weather and needs no connection for Delhi or Jodhpur. Searching other locations requires internet access. Node 20+ is recommended for the build and tests.
 
-## Inputs
+Choose an example or enter up to three obstacles. Examples change obstacles only. Front clearance means the vertical height of the lowest edge above the roof. The gap is horizontal. Use the same roof datum for every obstacle height. Front-edge positions are measured from geographic west. Side-edge positions start at the front. Rear obstacles, stepped racks and non-equator-facing installations are outside the model.
 
-City (two calibrated cities or a search for any city), tilt, module (154.8 W full-cell or 450 W half-cut), height of the array above the roof, tariff, cable price level, whether connectors and laying labour are counted, and up to three obstacles (water tank, parapet wall, chimney or neighbouring building) with their side, gap, size, height and position.
+Download result saves a JSON record of the inputs, version, weather source, site and grid coordinates when applicable, array geometry, threshold, margin, monthly indices, annual indices and module shade frequencies. Monthly indices use each month's own irradiance denominator. The decision uses the annual index only. Copy roof link shares configuration in the URL fragment on hosted pages. The coordinates become visible to anyone with the link. Searched cities use the latest full year when reopened, so retain the downloaded record. The browser remembers inputs locally.
 
-## Validation
+## Method and data
 
-`core.js` reproduces the index of the study's Python pipeline: over 80 shaded test roofs the largest difference in S<sub>TCT</sub> or S<sub>cyc</sub> is 4 × 10⁻⁵, against cutoffs of 0.006–0.04. Its plane-of-array irradiance matches pvlib within 0.14 W/m², and its sun position matches pvlib within 0.003°.
+- Delhi and Jodhpur use the paper's PVGIS-ERA5 typical years in wx.json, with the supplied sun positions and IST sample times. Jodhpur uses the Delhi thresholds.
+- Other cities use [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) and [Open-Meteo historical weather](https://open-meteo.com/en/docs/historical-weather-api) with explicit ERA5. The app requests UTC Unix timestamps with a day of padding on either side. Each radiation value represents the preceding hour. The app subtracts 30 minutes, assigns the midpoint to the site's local year using the geocoded time zone and computes NOAA solar position at the city coordinates. It rejects missing hours and incomplete radiation records. A newly completed year may take time to become available.
+- The array faces south for nonnegative latitudes and north otherwise. Plane-of-array irradiance uses an isotropic sky and albedo 0.2. Retained sun hours have positive apparent elevation and positive GHI. At any such hour a cell centre strictly inside a projected shadow causes its entire module to lose the direct component. Sky diffuse and ground reflection remain. No bypass-diode response is simulated.
+- Each electrical row sums module irradiance. TCT uses physical rows. Cyclic uses A(i,j) = 1 + [(i − j) mod 9]. The population coefficient of variation of the nine sums is weighted by unshaded plane-of-array irradiance across all retained hours. The difference ΔS = S_TCT − S_cyclic favours cyclic only above the frozen threshold. Equality retains TCT.
+- The paper calibrated thresholds on 700 simulated Delhi roofs at 25° with Delhi tariffs and Indian cable prices. Results elsewhere are indicative. The proximity flag within 25% of the cutoff is a display heuristic, without a statistical confidence or NPV interpretation. Non-domestic screening is available only for the 450 W module with cable costs alone.
 
-## Scope
+## Validation and limits
 
-The index can be computed anywhere. The cutoffs, however, were calibrated for a 9 × 9 array of portrait modules at 25° tilt with Delhi tariffs and Indian cable prices, so in other cities, at other tilts or prices the decision is indicative, above all near the cutoff. Southern-hemisphere sites are handled by turning the array to face north. Jodhpur uses the Delhi cutoffs.
+Run `node test.cjs` for deterministic calendar, weather, orientation, weighting and original-build regression checks. The time-zone tests use synthetic radiation. The reference roof tests use the original public JavaScript build 13bb29d. Neither substitutes for an independent comparison against the paper's Python implementation.
 
-## Files
+The original 80-roof Python inputs and outputs are not distributed here. To reproduce that claim, archive those fixtures and report separate maximum absolute errors for S_TCT, S_cyclic and ΔS. Solar position tolerances must specify the site, dates, time reference, apparent versus geometric elevation, altitude, pressure and temperature. Transposition checks with identical angles and end-to-end comparisons with an independent sun model answer different questions. No universal angular or irradiance error bound is asserted here.
 
-- `index.html`: the tool
-- `core.js`: shadow projection and index (also inlined in `index.html`)
-- `wx.json`: sun position and horizontal irradiance (GHI, DNI, DHI) for the sun hours of the two typical years
+## Citation and licence
 
-## Citation
+K. D. Bodha, V. Arun and A. Awasthi, “Row-Current Screening for Shade-Dispersing Layouts in Rooftop PV Arrays,” manuscript, 2026. Cite the actual software revision and weather year alongside the paper.
 
-K. D. Bodha, V. Arun and A. Awasthi, "Row-Current Screening for Shade-Dispersing Layouts in Rooftop PV Arrays," manuscript, 2026.
-
-## Licence
-
-MIT
+Code licensed under MIT. Weather data remain subject to the providers' respective terms. Weather and geocoding by [Open-Meteo](https://open-meteo.com/). Paper-site data from [PVGIS](https://re.jrc.ec.europa.eu/pvg_tools/en/).
