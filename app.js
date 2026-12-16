@@ -15,7 +15,7 @@ const PRESETS = [
 ];
 let WX = null, st = null, res = null, view = "T", timer = null;
 const S0 = { site: "Delhi", mod: "M450", h0: 0.5, tilt: 25, tar: "dom", price: "dealer", cost: "full", obs: [], city: null };
-const version = "1.2";
+const version = "1.3";
 const ranges = {h0:[.2,1.5],tilt:[5,45],dist:[.1,30],pos:[-30,60],a:[.1,60],b:[.1,40],h:[.1,40]};
 const fields = ["site","mod","h0","tilt","tar","price","cost"];
 const cache = new Map();
@@ -240,7 +240,7 @@ function run(){
   pending=setTimeout(()=>{
     res=annual(WXC,st.obs,st.mod,st.h0);
     plan.hidden=false;$("actions").hidden=false;$("monthly").hidden=false;
-    activeModule=null;verdict();drawPlan();
+    activeModule=null;verdict();setView(layout()==="TCT"?"T":"C");
   },30);
 }
 function verdict(){
@@ -251,12 +251,13 @@ function verdict(){
   $("verdict").className="verdict "+(cyc?"cyc":"tct");
   $("recommended").hidden=false;
   $("vTitle").textContent=layout();
-  $("advice").textContent=cyc?"Use the cyclic row arrangement for this roof.":"Keep the standard total-cross-tied (TCT) arrangement.";
+  $("advice").textContent=cyc?"The screen favours cyclic row grouping.":"The screening rule retains standard total-cross-tied wiring.";
   $("jump").textContent=layout()+" · View result ↑";
   $("vNum").textContent="ΔS = "+d.toFixed(6);
-  $("vText").textContent=!res.shadedH?"No direct-beam shade was detected at sampled cell centres.":
+  $("vText").textContent=!res.shadedH?"No direct-beam shade was detected at sampled cell centres. Both layouts have equal imbalance.":
     d===0?"Both layouts have equal annual row imbalance.":
     d<0?"Cyclic has higher annual row imbalance.":
+    d===c?"ΔS equals the cutoff. The rule retains TCT.":
     near?"Close to the cutoff. Check local costs before choosing a layout.":
     cyc?"The reduction in row imbalance exceeds the study threshold.":"The reduction in row imbalance falls below the study threshold.";
   const pick=k=>$(k).selectedOptions[0].textContent;
@@ -280,7 +281,7 @@ function hourIndex(){return current()?.index??-1;}
 function moduleInfo(){
   const p=activeModule;
   $("moduleInfo").textContent=p===null?"Select a module to see its annual shade frequency.":
-    `Module ${Math.floor(p/9)+1}, ${p%9+1} · shaded in ${(100*res.freq[p]).toFixed(2)}% of sampled sun hours`;
+    `Module ${moduleID(p)} · shaded in ${(100*res.freq[p]).toFixed(2)}% of sampled sun hours`;
 }
 $("plan").onclick=e=>{
   const p=e.target.dataset.p;
@@ -319,13 +320,22 @@ function rows(i, sh) {
   const w = WXC;
   if (i < 0) { $("bars").innerHTML = ""; $("rowsCap").textContent = current()?.above===false?"Sun below the horizon.":"No positive irradiance sample at this time."; return; }
   const G = w.G[i], D = w.D[i], a = rowCV(sh, G, D, TCTL), b = rowCV(sh, G, D, CYC), mx = 9 * G || 1;
-  $("rowsCap").textContent = `Blue: TCT, CV ${a.cv.toFixed(3)}. Orange: cyclic, CV ${b.cv.toFixed(3)}. Plane-of-array irradiance ${Math.round(G)} W/m².`;
+  $("rowsCap").textContent = `Blue: TCT, CV ${a.cv.toFixed(3)}. Orange: cyclic, CV ${b.cv.toFixed(3)}. Bars show row sums relative to an unshaded row. Unshaded plane-of-array irradiance is ${Math.round(G)} W/m².`;
   $("bars").innerHTML = Array.from({ length: 9 }, (_, k) => `<div class="bar"><span>Row ${k + 1}</span><div><i style="width:${100 * a.rows[k] / mx}%"></i><i class="c" style="width:${100 * b.rows[k] / mx}%"></i></div></div>`).join("");
 }
 $("day").oninput=()=>{stop();setDay(current()?.t??9);drawPlan();};
 $("hour").oninput=()=>{stop();drawPlan();};
-$("vT").onclick = () => { view = "T"; $("vT").setAttribute("aria-pressed", "true"); $("vC").setAttribute("aria-pressed", "false"); drawPlan(); };
-$("vC").onclick = () => { view = "C"; $("vC").setAttribute("aria-pressed", "true"); $("vT").setAttribute("aria-pressed", "false"); drawPlan(); };
+function setView(next){
+  view=next;
+  $("vT").setAttribute("aria-pressed",String(view==="T"));
+  $("vC").setAttribute("aria-pressed",String(view==="C"));
+  $("viewNote").textContent=(view==="T"?"TCT":"CYCLIC")===layout()
+    ?"The map shows the recommended electrical rows."
+    :"Comparison view only. The wiring diagram and report still show "+layout()+".";
+  drawPlan();
+}
+$("vT").onclick=()=>setView("T");
+$("vC").onclick=()=>setView("C");
 $("play").onclick=()=>{
   if(timer){stop();return;}
   const first=daySlots.findIndex(s=>s.index>=0),last=daySlots.findLastIndex(s=>s.index>=0);
@@ -373,7 +383,7 @@ function mapping(){
   return {labels,groups};
 }
 const colors=["#1b49ad","#006f66","#95344d","#683db1","#935300","#116487","#8d386e","#42641a","#414e68"];
-function topology(electrical,highlight=-1){
+function topology(electrical,highlight=-1,selected=-1){
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=1260;
   const ctx=canvas.getContext("2d"),{labels,groups}=mapping();
@@ -387,7 +397,7 @@ function topology(electrical,highlight=-1){
     ctx.strokeStyle="#233855";ctx.stroke();
   }
   if(electrical){
-    for(let i=0;i<=9;i++)line(52,30+40*i,396,30+40*i);
+    for(let i=0;i<=9;i++){line(52,30+40*i,396,30+40*i);text("J"+i,26,30+40*i,12,"#455976");}
     line(224,18,224,30);line(224,390,224,402);
     text("+",224,10,18);text("−",224,410,18);
   }else{
@@ -410,56 +420,110 @@ function topology(electrical,highlight=-1){
       const muted=highlight>=0 && highlight!==row, h=electrical?25:35;
       ctx.fillStyle=muted?"#e3e9f1":colors[row];
       ctx.fillRect(x-17,y-h/2,34,h);
-      text(electrical?moduleID(i):row+1,x,y+1,electrical?15:18,muted?"#46556a":"#fff");
+      if(i===selected){ctx.lineWidth=3;ctx.strokeStyle="#ffbc18";ctx.strokeRect(x-16,y-h/2+1,32,h-2);}
+      text(moduleID(i),x,y+1,15,muted?"#46556a":"#fff");
     }
   }
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label",electrical?"Nine parallel groups connected in series. Choose a row for its module IDs.":"Roof grid A through I, positions 1 to 9 from rear to front.");
   return canvas;
 }
-function showRows(){
-  const row=Number($("rowPick").value);
-  $("physical").replaceChildren(topology(false,row));
-  $("electrical").replaceChildren(topology(true,row));
-  const groups=mapping().groups;
-  $("rowList").textContent=row<0?"A1 is the top-left module in this view. Select a row to locate its nine modules.":"Row "+(row+1)+" · "+groups[row].map(moduleID).join(", ");
+function junction(groups,j){
+  const terminals=[];
+  if(j>0) terminals.push(groups[j-1].map(p=>moduleID(p)+"−"));
+  if(j<9) terminals.push(groups[j].map(p=>moduleID(p)+"+"));
+  return {name:"J"+j+(j===0?" · Array +":j===9?" · Array −":""),terminals};
 }
+function tracePanel(p,{groups,labels}){
+  const row=labels[p],col=p%9,id=moduleID(p);
+  $("panelPick").value=String(p);
+  $("traceRow").textContent="Electrical row "+(row+1);
+  const svg=$("pathView");
+  svg.setAttribute("aria-label",id+" positive at J"+row+", negative at J"+(row+1));
+  let html='<path d="M42 42H298" stroke="currentColor" stroke-width="2"/>';
+  for(const [k,x] of [[row-1,42],[row,170],[row+1,298]]){
+    const panel=groups[k]?.[col],output=panel===undefined;
+    const title=output?(k<0?"Array +":"Array −"):"+ "+moduleID(panel)+" −";
+    html+='<rect x="'+(x-41)+'" y="23" width="82" height="38" rx="6" fill="'+(output?"#344359":colors[k])+'" />'+
+      '<text x="'+x+'" y="47" text-anchor="middle" fill="white" font-size="15" font-weight="bold">'+title+'</text>';
+  }
+  for(const [j,x] of [[row,106],[row+1,234]]){
+    html+='<g fill="currentColor"><circle cx="'+x+'" cy="42" r="4"/><text x="'+x+'" y="32" text-anchor="middle" font-size="14">J'+j+'</text></g>';
+  }
+  svg.innerHTML=html;
+  $("nodes").innerHTML=[row,row+1].map(j=>{
+    const {name,terminals}=junction(groups,j);
+    const lines=terminals.map(list=>'<p>'+list.map(t=>'<span>'+(t.startsWith(id)?'<mark>'+t+'</mark>':t)+'</span>').join("")+'</p>').join("");
+    return '<div><strong>'+id+(j===row?"+":"−")+' → '+name+'</strong>'+lines+'</div>';
+  }).join("");
+}
+function showRows(p){
+  const row=Number($("rowPick").value),map=mapping();
+  tracePanel(p,map);
+  $("physical").replaceChildren(topology(false,row,p));
+  $("electrical").replaceChildren(topology(true,row,p));
+  $("rowList").textContent=row<0?"Gold outlines identify the traced panel.":"Row "+(row+1)+" · "+map.groups[row].map(moduleID).join(", ");
+}
+function selectPanel(p){
+  $("rowPick").value=String(mapping().labels[p]);
+  showRows(p);
+}
+$("panelPick").replaceChildren(...Array.from({length:81},(_,i)=>new Option(moduleID(i),i)));
+$("panelPick").onchange=()=>selectPanel(Number($("panelPick").value));
 $("rowPick").replaceChildren(new Option("All rows","-1"),...colors.map((_,i)=>new Option("Row "+(i+1),i)));
-$("rowPick").onchange=showRows;
+$("rowPick").onchange=()=>{
+  const row=Number($("rowPick").value),p=Number($("panelPick").value);
+  showRows(row<0?p:mapping().groups[row][p%9]);
+};
+for(const electrical of [false,true]){
+  $(electrical?"electrical":"physical").onclick=e=>{
+    const box=e.currentTarget.firstChild.getBoundingClientRect();
+    const x=(e.clientX-box.left)*420/box.width,y=(e.clientY-box.top)*420/box.height;
+    const c=Math.round(electrical?(x-64)/40:(x-58)/39);
+    const r=Math.round(electrical?(y-50)/40:(y-57)/39);
+    if(c<0||c>8||r<0||r>8)return;
+    selectPanel(electrical?mapping().groups[r][c]:9*r+c);
+    $("trace").scrollIntoView({block:"center"});
+  };
+}
 $("wiring").onclick=()=>{
   stop();
   $("diagramTitle").textContent=layout()+" wiring diagram";
   $("diagramNote").textContent="Each electrical row contains nine modules in parallel. The nine rows connect in series. The front edge faces "+(south()?"north.":"south.");
-  $("rowPick").value="-1";showRows();
+  $("rowPick").value="-1";showRows(activeModule??0);
   $("diagram").showModal();$("diagram").scrollTop=0;
 };
 $("closeDiagram").onclick=()=>$("diagram").close();
 
-// Render one printable A4 page locally. Embedding the browser-rendered page
+// Render printable A4 pages locally. Embedding the browser-rendered page
 // preserves non-Latin city names without a font service or a PDF dependency.
-function pdfPage(canvas){
-  const jpeg=Uint8Array.from(atob(canvas.toDataURL("image/jpeg",.96).split(",")[1]),c=>c.charCodeAt(0));
+function pdfPages(pages){
   const parts=[],offsets=[0],encoder=new TextEncoder();let size=0;
   function add(v){const bytes=typeof v==="string"?encoder.encode(v):v;parts.push(bytes);size+=bytes.length;}
   function object(s){offsets.push(size);add((offsets.length-1)+" 0 obj\n"+s+"\nendobj\n");}
   add("%PDF-1.4\n");
   object("<< /Type /Catalog /Pages 2 0 R >>");
-  object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Img 5 0 R >> >> /Contents 4 0 R >>");
-  const draw="q\n595 0 0 842 0 0 cm\n/Img Do\nQ\n";
-  object("<< /Length "+draw.length+" >>\nstream\n"+draw+"endstream");
-  offsets.push(size);
-  add(`5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
-  add(jpeg);add("\nendstream\nendobj\n");
+  const kids=pages.map((_,i)=>(3+3*i)+" 0 R").join(" ");
+  object("<< /Type /Pages /Kids ["+kids+"] /Count "+pages.length+" >>");
+  pages.forEach((canvas,i)=>{
+    const n=3+3*i;
+    const jpeg=Uint8Array.from(atob(canvas.toDataURL("image/jpeg",.96).split(",")[1]),c=>c.charCodeAt(0));
+    object(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Img ${n+2} 0 R >> >> /Contents ${n+1} 0 R >>`);
+    const draw="q\n595 0 0 842 0 0 cm\n/Img Do\nQ\n";
+    object("<< /Length "+draw.length+" >>\nstream\n"+draw+"endstream");
+    offsets.push(size);
+    add(`${n+2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    add(jpeg);add("\nendstream\nendobj\n");
+  });
   const start=size;
-  add("xref\n0 6\n0000000000 65535 f \n");
+  add("xref\n0 "+offsets.length+"\n0000000000 65535 f \n");
   for(const offset of offsets.slice(1))add(String(offset).padStart(10,"0")+" 00000 n \n");
-  add("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n");
+  add("trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n");
   return new Blob(parts,{type:"application/pdf"});
 }
 function downloadReport(){
   const page=document.createElement("canvas");page.width=1785;page.height=2526;
-  const ctx=page.getContext("2d");ctx.scale(3,3);
+  let ctx=page.getContext("2d");ctx.scale(3,3);
   const ink="#122843",blue="#123d9a";
   function block(y,h,col){ctx.fillStyle=col;ctx.fillRect(0,y,595,h);}
   function label(s,x,y,sz=11,bold=false,color=ink,max=535){
@@ -492,15 +556,35 @@ function downloadReport(){
   label("Electrical connections",310,390,14,true,blue);
   ctx.drawImage(topology(false),30,398,255,255);
   ctx.drawImage(topology(true),310,398,255,255);
-  label("Numbers show electrical rows. A1 is the top-left module on the roof map.",30,674);
-  label("Each row has nine modules in parallel. All nine rows connect in series.",30,692);
+  label("IDs match across maps. On the right, each panel has + above and − below.",30,674);
+  label("Each row has nine modules in parallel. See page 2 for shared junctions.",30,692);
   block(715,127,"#eff3f8");
   label("Screening limits",30,739,12,true);
   label("The cutoff uses Delhi tariffs and Indian cable prices at 25° tilt. No site-specific payback is calculated.",30,758,10);
   label("One shaded cell centre removes the module beam. Diffuse light and ground reflection remain.",30,775,10);
   label("Conceptual wiring only. Have a qualified PV designer check polarity, ratings, protection and cable routing.",30,792,10);
-  label("Bodha, Arun & Awasthi   ·   Row-current screening   ·   naagdant.github.io/tct-or-cyclic/",30,820,10,true,blue);
-  const a=document.createElement("a");a.href=URL.createObjectURL(pdfPage(page));
+  label("naagdant.github.io/tct-or-cyclic/     ·     1 / 2",30,820,10,true,blue);
+  const sheet=page.cloneNode(false);
+  ctx=sheet.getContext("2d");ctx.scale(3,3);
+  block(0,842,"white");block(0,60,blue);
+  label(layout()+"   /   Panel connections",30,38,20,true,"white");
+  label("v"+version,516,36,10,true,"white");
+  label($("wxNote").textContent,30,83,10);
+  label("Each J label is one shared electrical connection. Panel IDs match the roof map on page 1.",30,105);
+  label("Read each sign as the terminal of that panel. J0 and J9 are the array outputs.",30,124);
+  const {groups}=mapping();
+  for(let j=0;j<=9;j++){
+    const {name,terminals}=junction(groups,j),y=142+j*56;
+    block(y,54,j%2?"#f5f7fa":"#eaf0fc");
+    label(name,30,y+31,11,true,blue);
+    terminals.forEach((list,k)=>list.forEach((t,c)=>label(t,138+46*c,y+(terminals.length===1?31:21+20*k),12,true)));
+  }
+  label("Example   ·   "+moduleID(groups[0][0])+"− and "+moduleID(groups[1][0])+"+ share J1 with the other 16 terminals listed for J1.",30,725,11,true);
+  label("This schematic shows electrical continuity only. Junction labels do not specify physical connectors.",30,751,10);
+  label("A qualified PV designer must verify polarity, voltage and current limits, fault protection, isolation,",30,768,10);
+  label("cable routing and inverter compatibility before installation.",30,785,10);
+  label("naagdant.github.io/tct-or-cyclic/     ·     2 / 2",30,820,10,true,blue);
+  const a=document.createElement("a");a.href=URL.createObjectURL(pdfPages([page,sheet]));
   a.download="PV-"+layout()+"-report.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 $("download").onclick=$("diagramDownload").onclick=downloadReport;
