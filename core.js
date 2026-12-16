@@ -1,4 +1,4 @@
-// RoofScreen core: annual shading of a 9 x 9 array and the row-current index (Bodha et al.)
+// RoofScreen core: annual shading of a 9 x 9 array and the row irradiance imbalance index
 const MODS = {
   M155: { W: 1.0, H: 2.0, nc: 6, nr: 12, name: "154.8 W full-cell" },
   M450: { W: 1.038, H: 2.094, nc: 6, nr: 24, name: "450 W half-cut" }
@@ -204,7 +204,7 @@ function fromOpenMeteo(j, site, year) {
   return out;
 }
 
-// frozen cutoffs of the index (Bodha et al., training roofs 0-699, New Delhi, 25-year NPV objective)
+// frozen cutoffs of the index (training roofs 0-699, New Delhi, 25-year NPV objective)
 const CUTOFFS = {
   M155: { dom: { cable: { dealer: 0.014330, list: 0.022702 }, full: { dealer: 0.0213, list: 0.0405 } } },
   M450: { dom: { cable: { dealer: 0.007904, list: 0.011849 }, full: { dealer: 0.0097, list: 0.0129 } },
