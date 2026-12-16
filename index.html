@@ -99,7 +99,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap
     <p id="rowList" role="status"></p>
     <div class="diagramGrid">
      <div><h3>Roof positions</h3><p>Select a panel to trace it. A1 is at the rear left of this map. Colours identify electrical rows.</p><div id="physical"></div></div>
-     <div><h3>Electrical connections</h3><p>In this schematic, + is above each panel and − below. Horizontal lines are shared junctions. IDs match the roof map.</p><div id="electrical"></div></div>
+     <div><h3>Electrical connections</h3><p>In this schematic, − is above each panel and + below, as in the paper. Horizontal lines are shared junctions. IDs match the roof map.</p><div id="electrical"></div></div>
     </div>
     <button id="diagramDownload">Download Report (PDF)</button>
    </dialog>
@@ -138,7 +138,7 @@ select,input[type=number]{height:44px;padding:0 10px;border:1px solid var(--line
    <fieldset>
     <legend>Roof examples</legend>
     <select id="preset" aria-label="Load an example roof"></select>
-    <p class="note">Examples replace obstacles only. Your site, module and cost choices stay selected.</p>
+    <p class="note">Examples replace obstacles only. Your site, module and cost choices stay selected. The named cases place an obstacle close to the array; on the 1,000 random rooftops of the study, TCT was the better choice on about 69% of roofs.</p>
    </fieldset>
    <fieldset>
     <legend>Site and array</legend>
@@ -243,7 +243,7 @@ select,input[type=number]{height:44px;padding:0 10px;border:1px solid var(--line
     <thead><tr><th>Module, tariff, costs</th><th>Dealer</th><th>List</th></tr></thead>
     <tbody id="cutT"></tbody>
    </table></div>
-   <p>Screen v1.3 · <a href="https://github.com/Naagdant/tct-or-cyclic">Source and tests</a></p>
+   <p>Screen v1.4 · <a href="https://github.com/Naagdant/tct-or-cyclic">Source and tests</a></p>
   </div>
  </div>
 </section>
@@ -325,7 +325,7 @@ summary{cursor:pointer;font-weight:600}
  #wiring,#download,#feedback{grid-column:1/-1}
 }
 </style>
-<script src="core.js?v=1.3"></script>
-<script src="app.js?v=1.3"></script>
+<script src="core.js?v=1.4"></script>
+<script src="app.js?v=1.4"></script>
 </body>
 </html>
