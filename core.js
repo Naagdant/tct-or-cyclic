@@ -20,15 +20,17 @@ function cells(mod) {
   return out;
 }
 
-function footprint(mod) { const m = MODS[mod]; return { Wa: N * m.W, D: N * m.H * Math.cos(TILT * Math.PI / 180), L: N * m.H }; }
+function footprint(mod, tilt = TILT) { const m = MODS[mod]; return { Wa: N * m.W, D: N * m.H * Math.cos(tilt * Math.PI / 180), L: N * m.H }; }
 
 // obstacle {type, edge, dist, pos, a (along edge), b (away), h} -> plan box [x0,x1,y0,y1,h]
-function obsBox(o, mod) {
-  const f = footprint(mod); let a = o.a, b = o.b, pos = o.pos;
-  const Ledge = o.edge === "south" ? f.Wa : f.D;
+function obsBox(o, mod, tilt = TILT, south = false) {
+  const f = footprint(mod, tilt); let a = o.a, b = o.b, pos = o.pos;
+  const edge = south && o.edge !== "south" ? (o.edge === "east" ? "west" : "east") : o.edge;
+  if (south && o.edge === "south") pos = f.Wa - pos;
+  const Ledge = edge === "south" ? f.Wa : f.D;
   if (o.type === "parapet") { a = Ledge; b = 0.2; pos = Ledge / 2; }
-  if (o.edge === "south") return [pos - a / 2, pos + a / 2, -o.dist - b, -o.dist, o.h];
-  if (o.edge === "east") return [f.Wa + o.dist, f.Wa + o.dist + b, pos - a / 2, pos + a / 2, o.h];
+  if (edge === "south") return [pos - a / 2, pos + a / 2, -o.dist - b, -o.dist, o.h];
+  if (edge === "east") return [f.Wa + o.dist, f.Wa + o.dist + b, pos - a / 2, pos + a / 2, o.h];
   return [-o.dist - b, -o.dist, pos - a / 2, pos + a / 2, o.h];
 }
 
@@ -43,8 +45,8 @@ function hull(P) {
 }
 
 // shadow hulls of all boxes on the array plane (x, s) for one sun position
-function shadowHulls(el, az, boxes, H0) {
-  const b = TILT * Math.PI / 180, nrm = [0, -Math.sin(b), Math.cos(b)], ups = [0, Math.cos(b), Math.sin(b)];
+function shadowHulls(el, az, boxes, H0, tilt = TILT) {
+  const b = tilt * Math.PI / 180, nrm = [0, -Math.sin(b), Math.cos(b)], ups = [0, Math.cos(b), Math.sin(b)];
   const e = el * Math.PI / 180, a = az * Math.PI / 180;
   const s = [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)];
   const ns = s[1] * nrm[1] + s[2] * nrm[2]; if (ns <= 1e-12) return [];
@@ -95,12 +97,12 @@ function rowCV(sh, G, D, lab) {
 
 // annual index for one roof
 function annual(wx, obstacles, mod, H0) {
-  const CELLS = cells(mod), boxes = obstacles.map(o => obsBox(o, mod));
+  const tilt = wx.tilt ?? TILT, CELLS = cells(mod), boxes = obstacles.map(o => obsBox(o, mod, tilt, wx.south));
   let gs = 0, nT = 0, nC = 0, shadedH = 0; const freq = new Float64Array(81);
   for (let i = 0; i < wx.n; i++) {
     const G = wx.G[i], B = wx.B[i], D = wx.D[i]; gs += G;
     if (B <= 0 || !boxes.length) continue;
-    const sh = shadedModules(shadowHulls(wx.el[i], wx.az[i], boxes, H0), CELLS);
+    const sh = shadedModules(shadowHulls(wx.el[i], wx.az[i], boxes, H0, tilt), CELLS);
     let any = 0; for (let p = 0; p < 81; p++) if (sh[p]) { any = 1; freq[p]++; }
     if (!any) continue;
     shadedH++;
@@ -110,6 +112,52 @@ function annual(wx, obstacles, mod, H0) {
   return { S_TCT, S_CYC, dS: S_TCT - S_CYC, shadedH, sunH: wx.n, freq: Array.from(freq, v => v / wx.n) };
 }
 
+
+// ---- weather: sun position (NOAA) and isotropic plane-of-array irradiance
+const rad = x => x * Math.PI / 180, deg = x => x * 180 / Math.PI;
+function sunpos(ms, lat, lon) {
+  const jd = ms / 86400000 + 2440587.5, T = (jd - 2451545) / 36525;
+  const L0 = ((280.46646 + T * (36000.76983 + T * 0.0003032)) % 360 + 360) % 360;
+  const M = 357.52911 + T * (35999.05029 - 0.0001537 * T), e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T), Mr = rad(M);
+  const C = Math.sin(Mr) * (1.914602 - T * (0.004817 + 0.000014 * T)) + Math.sin(2 * Mr) * (0.019993 - 0.000101 * T) + Math.sin(3 * Mr) * 0.000289;
+  const om = 125.04 - 1934.136 * T, lam = L0 + C - 0.00569 - 0.00478 * Math.sin(rad(om));
+  const eps = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60 + 0.00256 * Math.cos(rad(om));
+  const dec = Math.asin(Math.sin(rad(eps)) * Math.sin(rad(lam))), y = Math.tan(rad(eps) / 2) ** 2;
+  const eot = 4 * deg(y * Math.sin(2 * rad(L0)) - 2 * e * Math.sin(Mr) + 4 * e * y * Math.sin(Mr) * Math.cos(2 * rad(L0)) - 0.5 * y * y * Math.sin(4 * rad(L0)) - 1.25 * e * e * Math.sin(2 * Mr));
+  const mins = ((ms / 60000) % 1440 + 1440) % 1440, tst = ((mins + eot + 4 * lon) % 1440 + 1440) % 1440;
+  let ha = tst / 4 - 180; if (ha < -180) ha += 360;
+  const la = rad(lat), cz = Math.max(-1, Math.min(1, Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(rad(ha))));
+  const z = Math.acos(cz); let el = 90 - deg(z);
+  const den = Math.cos(la) * Math.sin(z); let az = 180;
+  if (Math.abs(den) > 1e-9) { const ca = Math.max(-1, Math.min(1, (Math.sin(la) * cz - Math.sin(dec)) / den)); az = deg(Math.acos(ca)); az = ha > 0 ? (az + 180) % 360 : (540 - az) % 360; }
+  let r = 0; if (el > 85) r = 0; else if (el > 5) { const t = Math.tan(rad(el)); r = 58.1 / t - 0.07 / t ** 3 + 0.000086 / t ** 5; }
+  else if (el > -0.575) r = 1735 + el * (-518.2 + el * (103.4 + el * (-12.79 + el * 0.711))); else r = -20.774 / Math.tan(rad(el));
+  return { el: el + r / 3600, az };
+}
+// raw: {n, d, t, el, az, ghi, dni, dhi, lat}; returns POA (equator-facing) for any tilt. Southern sites are rotated by 180 deg.
+function poa(raw, tilt) {
+  const b = rad(tilt), cb = Math.cos(b), sb = Math.sin(b), south = raw.lat < 0, G = [], B = [], D = [], az = [];
+  for (let i = 0; i < raw.n; i++) {
+    const a = south ? (raw.az[i] + 180) % 360 : raw.az[i], z = rad(90 - raw.el[i]);
+    const cai = Math.cos(z) * cb + Math.sin(z) * sb * Math.cos(rad(a - 180));
+    const bb = Math.max(0, raw.dni[i] * cai), dd = raw.dhi[i] * (1 + cb) / 2 + raw.ghi[i] * 0.2 * (1 - cb) / 2;
+    B.push(bb); D.push(dd); G.push(bb + dd); az.push(a);
+  }
+  return { n: raw.n, d: raw.d, t: raw.t, el: raw.el, az, G, B, D, tilt, south, src: raw.src };
+}
+// Open-Meteo archive JSON (timezone=auto, preceding-hour means) -> raw sun-hour record
+function fromOpenMeteo(j) {
+  const off = j.utc_offset_seconds * 1000, H = j.hourly, out = { lat: j.latitude, lon: j.longitude, n: 0, d: [], t: [], el: [], az: [], ghi: [], dni: [], dhi: [], src: "Open-Meteo ERA5, year " + H.time[0].slice(0, 4) };
+  for (let i = 0; i < H.time.length; i++) {
+    const loc = Date.parse(H.time[i] + "Z"), mid = loc - off - 1800000, s = sunpos(mid, j.latitude, j.longitude), g = H.shortwave_radiation[i];
+    if (!(s.el > 0 && g > 0)) continue;
+    const dt = new Date(loc - 1800000), y0 = Date.UTC(dt.getUTCFullYear(), 0, 1);
+    out.d.push(Math.floor((loc - 1800000 - y0) / 86400000)); out.t.push(dt.getUTCHours() + dt.getUTCMinutes() / 60);
+    out.el.push(s.el); out.az.push(s.az); out.ghi.push(g); out.dni.push(H.direct_normal_irradiance[i] || 0); out.dhi.push(H.diffuse_radiation[i] || 0); out.n++;
+  }
+  return out;
+}
+
 // frozen cutoffs of the index (Bodha et al., training roofs 0-699, New Delhi, 25-year NPV objective)
 const CUTOFFS = {
   M155: { dom: { cable: { dealer: 0.014330, list: 0.022702 }, full: { dealer: 0.0213, list: 0.0405 } } },
@@ -117,4 +165,4 @@ const CUTOFFS = {
           nondom: { cable: { dealer: 0.005760, list: 0.009712 } } }
 };
 
-if (typeof module !== "undefined") module.exports = { MODS, cells, obsBox, shadowHulls, shadedModules, rowCV, annual, CUTOFFS, CYC, TCTL, footprint };
+if (typeof module !== "undefined") module.exports = { sunpos, poa, fromOpenMeteo, MODS, cells, obsBox, shadowHulls, shadedModules, rowCV, annual, CUTOFFS, CYC, TCTL, footprint };
