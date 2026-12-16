@@ -15,7 +15,7 @@ const PRESETS = [
 ];
 let WX = null, st = null, res = null, view = "T", timer = null;
 const S0 = { site: "Delhi", mod: "M450", h0: 0.5, tilt: 25, tar: "dom", price: "dealer", cost: "full", obs: [], city: null };
-const version = "1.1";
+const version = "1.2";
 const ranges = {h0:[.2,1.5],tilt:[5,45],dist:[.1,30],pos:[-30,60],a:[.1,60],b:[.1,40],h:[.1,40]};
 const fields = ["site","mod","h0","tilt","tar","price","cost"];
 const cache = new Map();
@@ -152,6 +152,7 @@ function stop(){
 }
 function reset(title,note){
   clearTimeout(pending);stop();raw=WXC=res=null;
+  clearRecommendation();
   $("vTitle").textContent=title;$("verdict").className="verdict";
   for(const id of ["scope","basis","vText","vNum","rowsCap","feedback","bars","plan","months"]) $(id).replaceChildren();
   for(const id of ["kT","kC","kH"]) $(id).textContent="–";
@@ -234,6 +235,7 @@ function run(){
   const site=st.site==="_other"?st.city.name:st.site;
   const grid=raw.grid?` · site ${raw.lat.toFixed(3)}, ${raw.lon.toFixed(3)} · grid ${raw.grid.join(", ")} · ${raw.zone}`:" · IST";
   $("wxNote").textContent=`${site} · ${raw.src}${grid} · ${raw.n} sun hours · facing ${WXC.south?"north":"south"}`;
+  clearRecommendation();
   $("vTitle").textContent="Computing…";
   pending=setTimeout(()=>{
     res=annual(WXC,st.obs,st.mod,st.h0);
@@ -247,7 +249,10 @@ function verdict(){
   const name=st.site==="_other"?st.city.name:st.site;
   $("scope").textContent=indicative ? `${name} · Indicative only · Delhi assumptions · ${st.tilt}°` : "New Delhi · Calibration conditions · 25°";
   $("verdict").className="verdict "+(cyc?"cyc":"tct");
-  $("vTitle").textContent=cyc?"Screen favours cyclic":"Screen favours TCT";
+  $("recommended").hidden=false;
+  $("vTitle").textContent=layout();
+  $("advice").textContent=cyc?"Use the cyclic row arrangement for this roof.":"Keep the standard total-cross-tied (TCT) arrangement.";
+  $("jump").textContent=layout()+" · View result ↑";
   $("vNum").textContent="ΔS = "+d.toFixed(6);
   $("vText").textContent=!res.shadedH?"No direct-beam shade was detected at sampled cell centres.":
     d===0?"Both layouts have equal annual row imbalance.":
@@ -331,7 +336,7 @@ $("play").onclick=()=>{
     $("hour").value=+$("hour").value+1;drawPlan();
   },600);
 };
-$("download").onclick=()=>{
+$("json").onclick=()=>{
   const c=cutoff(),f=footprint(st.mod,st.tilt);
   const data={version,inputs:{...st,city:st.site==="_other"?st.city:null},module:MODS[st.mod],geometry:{...f,rearHeight:st.h0+f.L*Math.sin(rad(st.tilt)),facing:WXC.south?"north":"south"},
     weather:{source:raw.src,year:raw.year,zone:raw.zone||"Asia/Kolkata",latitude:raw.lat,longitude:raw.lon,grid:raw.grid,url:raw.url},
@@ -352,5 +357,153 @@ if(location.protocol==="file:")$("share").hidden=true;
 $("cutT").innerHTML = [["154.8 W, domestic, cable + connectors + labour", CUTOFFS.M155.dom.full], ["154.8 W, domestic, cable only", CUTOFFS.M155.dom.cable],
   ["450 W, domestic, cable + connectors + labour", CUTOFFS.M450.dom.full], ["450 W, domestic, cable only", CUTOFFS.M450.dom.cable], ["450 W, non-domestic, cable only", CUTOFFS.M450.nondom.cable]]
   .map(([n, c]) => `<tr><td>${n}</td><td>${c.dealer.toFixed(6)}</td><td>${c.list.toFixed(6)}</td></tr>`).join("");
+function layout(){return res.dS>cutoff()?"CYCLIC":"TCT";}
+function clearRecommendation(){
+  $("recommended").hidden=true;
+  $("advice").textContent="";
+  $("jump").textContent="View result ↑";
+  if($("diagram").open)$("diagram").close();
+}
+function moduleID(i){return "ABCDEFGHI"[i%9]+(1+Math.floor(i/9));}
+function mapping(){
+  const labels=layout()==="CYCLIC"?CYC:TCTL;
+  const groups=Array.from({length:9},()=>[]);
+  labels.forEach((row,i)=>groups[row].push(i));
+  for(const group of groups)group.sort((a,b)=>a%9-b%9);
+  return {labels,groups};
+}
+const colors=["#1b49ad","#006f66","#95344d","#683db1","#935300","#116487","#8d386e","#42641a","#414e68"];
+function topology(electrical,highlight=-1){
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=1260;
+  const ctx=canvas.getContext("2d"),{labels,groups}=mapping();
+  ctx.scale(3,3);ctx.fillStyle="#fff";ctx.fillRect(0,0,420,420);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  function text(s,x,y,size=14,color="#152b48"){
+    ctx.font="bold "+size+"px Arial, sans-serif";ctx.fillStyle=color;ctx.fillText(s,x,y);
+  }
+  function line(x,y,X,Y){
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.lineWidth=1.6;
+    ctx.strokeStyle="#233855";ctx.stroke();
+  }
+  if(electrical){
+    for(let i=0;i<=9;i++)line(52,30+40*i,396,30+40*i);
+    line(224,18,224,30);line(224,390,224,402);
+    text("+",224,10,18);text("−",224,410,18);
+  }else{
+    text("Rear · "+(south()?"South":"North"),210,13);
+    text("Front · "+(south()?"North":"South"),210,405);
+    text(south()?"E":"W",12,221);text(south()?"W":"E",408,221);
+    for(let i=0;i<9;i++)text("ABCDEFGHI"[i],58+39*i,33);
+  }
+  for(let r=0;r<9;r++){
+    const y=electrical?50+40*r:57+39*r;
+    text(electrical?"R"+(r+1):r+1,electrical?26:29,y);
+    for(let col=0;col<9;col++){
+      const x=electrical?64+40*col:58+39*col;
+      const i=electrical?groups[r][col]:9*r+col, row=labels[i];
+      if(electrical){
+        line(x,y-20,x,y+20);
+        ctx.fillStyle="#233855";
+        for(const pos of [y-20,y+20]){ctx.beginPath();ctx.arc(x,pos,2.2,0,Math.PI*2);ctx.fill();}
+      }
+      const muted=highlight>=0 && highlight!==row, h=electrical?25:35;
+      ctx.fillStyle=muted?"#e3e9f1":colors[row];
+      ctx.fillRect(x-17,y-h/2,34,h);
+      text(electrical?moduleID(i):row+1,x,y+1,electrical?15:18,muted?"#46556a":"#fff");
+    }
+  }
+  canvas.setAttribute("role","img");
+  canvas.setAttribute("aria-label",electrical?"Nine parallel groups connected in series. Choose a row for its module IDs.":"Roof grid A through I, positions 1 to 9 from rear to front.");
+  return canvas;
+}
+function showRows(){
+  const row=Number($("rowPick").value);
+  $("physical").replaceChildren(topology(false,row));
+  $("electrical").replaceChildren(topology(true,row));
+  const groups=mapping().groups;
+  $("rowList").textContent=row<0?"A1 is the top-left module in this view. Select a row to locate its nine modules.":"Row "+(row+1)+" · "+groups[row].map(moduleID).join(", ");
+}
+$("rowPick").replaceChildren(new Option("All rows","-1"),...colors.map((_,i)=>new Option("Row "+(i+1),i)));
+$("rowPick").onchange=showRows;
+$("wiring").onclick=()=>{
+  stop();
+  $("diagramTitle").textContent=layout()+" wiring diagram";
+  $("diagramNote").textContent="Each electrical row contains nine modules in parallel. The nine rows connect in series. The front edge faces "+(south()?"north.":"south.");
+  $("rowPick").value="-1";showRows();
+  $("diagram").showModal();$("diagram").scrollTop=0;
+};
+$("closeDiagram").onclick=()=>$("diagram").close();
+
+// Render one printable A4 page locally. Embedding the browser-rendered page
+// preserves non-Latin city names without a font service or a PDF dependency.
+function pdfPage(canvas){
+  const jpeg=Uint8Array.from(atob(canvas.toDataURL("image/jpeg",.96).split(",")[1]),c=>c.charCodeAt(0));
+  const parts=[],offsets=[0],encoder=new TextEncoder();let size=0;
+  function add(v){const bytes=typeof v==="string"?encoder.encode(v):v;parts.push(bytes);size+=bytes.length;}
+  function object(s){offsets.push(size);add((offsets.length-1)+" 0 obj\n"+s+"\nendobj\n");}
+  add("%PDF-1.4\n");
+  object("<< /Type /Catalog /Pages 2 0 R >>");
+  object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Img 5 0 R >> >> /Contents 4 0 R >>");
+  const draw="q\n595 0 0 842 0 0 cm\n/Img Do\nQ\n";
+  object("<< /Length "+draw.length+" >>\nstream\n"+draw+"endstream");
+  offsets.push(size);
+  add(`5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+  add(jpeg);add("\nendstream\nendobj\n");
+  const start=size;
+  add("xref\n0 6\n0000000000 65535 f \n");
+  for(const offset of offsets.slice(1))add(String(offset).padStart(10,"0")+" 00000 n \n");
+  add("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n");
+  return new Blob(parts,{type:"application/pdf"});
+}
+function downloadReport(){
+  const page=document.createElement("canvas");page.width=1785;page.height=2526;
+  const ctx=page.getContext("2d");ctx.scale(3,3);
+  const ink="#122843",blue="#123d9a";
+  function block(y,h,col){ctx.fillStyle=col;ctx.fillRect(0,y,595,h);}
+  function label(s,x,y,sz=11,bold=false,color=ink,max=535){
+    ctx.font=(bold?"bold ":"")+sz+"px Arial, sans-serif";ctx.fillStyle=color;ctx.fillText(s,x,y,max);
+  }
+  block(0,842,"white");block(0,60,blue);
+  label("Rooftop PV screening report",30,37,20,true,"white");
+  label("v"+version+"   /   "+new Date().toISOString().slice(0,10),452,36,10,true,"white");
+  block(60,116,"#eef3ff");
+  label("RECOMMENDED LAYOUT",30,83,10,true,blue);
+  label(layout(),30,117,30,true,blue);
+  label("ΔS = "+res.dS.toFixed(6),305,89,15,true);
+  label("Cutoff "+cutoff().toFixed(6)+"    Margin "+(res.dS-cutoff()).toFixed(6),305,111,11);
+  label($("scope").textContent,30,139,11,true);
+  label($("vText").textContent,30,159);
+  label("Site and array",30,199,14,true,blue);
+  const f=footprint(st.mod,st.tilt), pick=k=>$(k).selectedOptions[0].textContent;
+  label($("wxNote").textContent,30,218);
+  label(`9 × 9   /   ${pick("mod")}   /   ${st.tilt}° tilt   /   ${f.Wa.toFixed(2)} × ${f.D.toFixed(2)} m footprint   /   ${st.h0} m front clearance`,30,237);
+  label([pick("tar"),pick("price")+" price",pick("cost")].join("   /   "),30,256);
+  label(`S TCT   ${res.S_TCT.toFixed(6)}       S cyclic   ${res.S_CYC.toFixed(6)}       Shaded hours   ${res.shadedH} of ${res.sunH}`,30,278,11,true);
+  label("Obstacles above roof",30,305,14,true,blue);
+  if(!st.obs.length)label("No obstacles",30,325);
+  st.obs.forEach((o,i)=>{
+    const edge=o.edge==="south"?(south()?"north":"south"):o.edge;
+    const size=o.type==="parapet"?"full side, 0.2 m thick":`${o.a} × ${o.b} m, centre ${o.pos} m from ${o.edge==="south"?"west":"front"}`;
+    label(`${i+1}. ${TYPES[o.type]} · ${edge} · gap ${o.dist} m · height ${o.h} m · ${size}`,30,325+17*i,10);
+  });
+  label("Roof positions",30,390,14,true,blue);
+  label("Electrical connections",310,390,14,true,blue);
+  ctx.drawImage(topology(false),30,398,255,255);
+  ctx.drawImage(topology(true),310,398,255,255);
+  label("Numbers show electrical rows. A1 is the top-left module on the roof map.",30,674);
+  label("Each row has nine modules in parallel. All nine rows connect in series.",30,692);
+  block(715,127,"#eff3f8");
+  label("Screening limits",30,739,12,true);
+  label("The cutoff uses Delhi tariffs and Indian cable prices at 25° tilt. No site-specific payback is calculated.",30,758,10);
+  label("One shaded cell centre removes the module beam. Diffuse light and ground reflection remain.",30,775,10);
+  label("Conceptual wiring only. Have a qualified PV designer check polarity, ratings, protection and cable routing.",30,792,10);
+  label("Bodha, Arun & Awasthi   ·   Row-current screening   ·   naagdant.github.io/tct-or-cyclic/",30,820,10,true,blue);
+  const a=document.createElement("a");a.href=URL.createObjectURL(pdfPage(page));
+  a.download="PV-"+layout()+"-report.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+$("download").onclick=$("diagramDownload").onclick=downloadReport;
+
 restore();loadSite();
 }
