@@ -155,7 +155,7 @@ function geometry(){
   $("dims").textContent=`One continuous plane, ${f.Wa.toFixed(2)} m wide. Rear edge ${rear.toFixed(2)} m above the roof. Stepped racks require a different model.`;
 }
 function stop(){
-  clearInterval(timer);timer=null;$("play").textContent="Play day";
+  clearInterval(timer);timer=null;$("play").textContent="Play day";$("animate").textContent="▶ Play day";
 }
 function reset(title,note){
   clearTimeout(pending);stop();raw=WXC=res=null;
@@ -168,7 +168,7 @@ function reset(title,note){
 }
 function begin(title,note){
   controller?.abort();controller=new AbortController();
-  reset(title,note);sync();drawObs();
+  reset(title,note);sync();drawObs();studio.refresh();
   return controller.signal;
 }
 async function json(url,signal) {
@@ -244,10 +244,10 @@ function run(){
   $("wxNote").textContent=`${site} · ${raw.src}${grid} · ${raw.n} sun hours · facing ${WXC.south?"north":"south"}`;
   clearRecommendation();
   $("vTitle").textContent="Computing…";
-  pending=setTimeout(()=>{
+  studio.refresh();pending=setTimeout(()=>{
     res=annual(WXC,st.obs,st.mod,st.h0);
     plan.hidden=false;$("actions").hidden=false;$("monthly").hidden=false;
-    activeModule=null;verdict();setView(layout()==="TCT"?"T":"C");
+    activeModule=null;verdict();setView(layout()==="TCT"?"T":"C");studio.refresh();
   },30);
 }
 function verdict(){
@@ -321,7 +321,7 @@ function drawPlan() {
   $("dayO").textContent=date.toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
   $("hourO").textContent=current()?.label||"No sample";
   moduleInfo();
-  rows(i, sh);
+  rows(i, sh);studio.clock();
 }
 function rows(i, sh) {
   const w = WXC;
@@ -596,5 +596,11 @@ function downloadReport(){
 }
 $("download").onclick=$("diagramDownload").onclick=downloadReport;
 
-restore();loadSite();
+const studio=mountStudio({
+  state:()=>({st,res,w:WXC,i:hourIndex(),playing:!!timer,busy:$("actions").hidden&&!!raw}),
+  change:o=>{fixPos(o);edit()},preset:k=>{setPreset(k);drawObs();run()},
+  add:(type,edge)=>{st.obs.push(fixPos({type,edge,dist:1,pos:"mid",...DEF[type]}));edit()},
+  remove:i=>{st.obs.splice(i,1);edit()},stop,cutoff
+});
+restore();studio.start();loadSite();
 }

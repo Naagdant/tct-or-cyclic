@@ -1,4 +1,12 @@
-# TCT or cyclic layout? · Screen v1.4
+# RoofScreen · Interactive rooftop designer
+
+Start with an example or an open roof. Add up to three obstacles, then drag the numbered boxes or adjust the height and gap sliders. Drag the background to rotate the view or select Top for precise placement. Orange outlines mark modules with at least one shaded cell centre. Play day changes the displayed hour. Recommendations use the entire year.
+
+The what-if comparison moves the selected obstacle 2 m farther from the array while holding other settings constant. It uses the same annual model and does not check physical clearance or roof boundaries. The deck and supports are illustrative. Use Engineering to enter measured dimensions, change location or prices, and inspect the electrical comparison. Example sizes are placeholders.
+
+Run `node standalone.cjs` to build the portable HTML. When hosting, include studio.css and studio.js alongside the original files.
+
+## TCT or cyclic layout? · Screen v1.4
 
 [Open the browser tool](https://naagdant.github.io/tct-or-cyclic/)
 

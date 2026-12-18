@@ -1,0 +1,70 @@
+.design .band,.design #jump{display:none!important}
+body.design{background:#f3f6f7}
+#studio,#studioNav{color-scheme:light;color:#142f42;font:14px/1.45 Inter,system-ui,sans-serif}
+#studioNav,.shead,#transport,#studioNav strong{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#studioNav{padding:12px max(3%,(100% - 1440px)/2);background:white;border-bottom:1px solid #dde6e8}
+#studioNav strong{font-size:23px;letter-spacing:-1px}
+#studio{max-width:1500px;padding:24px 3%;margin:auto}
+#studio h1,#studio h2{font:700 30px/1.2 'Space Grotesk',system-ui;letter-spacing:-1px}
+#studio p{font:13px/1.55 Inter,system-ui;color:#516978;margin:6px 0}
+#studioNav div,.floater{background:#edf2f4;padding:4px;border-radius:12px;display:flex}
+#studio button,#studioNav button,#studio select{background:white;color:#213d51;border:1px solid #d6e1e5;box-shadow:none;padding:9px 12px;border-radius:9px;min-height:38px;font:600 13px/1.3 Inter,system-ui;width:auto;cursor:pointer}
+#studioNav button,#studio .floater button{background:none;border:none;min-height:32px;padding:7px 14px}
+#studioNav button[aria-pressed=true],#studio .floater button[aria-pressed=true]{background:white;color:#08685f;box-shadow:0 1px 4px #25344220}
+#studio button:hover,#studioNav button:hover{background:#e6f6f2;border-color:#148074}
+#studio button:disabled{opacity:.5;cursor:default}
+#workspace{display:grid;grid-template-columns:245px 1fr 275px;gap:16px;margin:20px 0}
+.sheet{background:white;border:1px solid #dce6e9;box-shadow:0 4px 12px #21395a06;border-radius:18px;padding:20px}
+#studio hr{border:none;border-top:1px solid #e3eaeb;margin:16px 0}
+#studio label{display:block;font-size:13px;color:#294659;font-weight:600}
+#studio select,#studio #tools button,#studio #decision button{width:100%}
+#studio select{margin:6px 0;font-weight:500;text-overflow:ellipsis}
+#palette{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+#studio #palette button{display:grid;place-items:center;gap:4px;font-size:12px;padding:8px 2px}
+#palette svg{width:26px;height:26px;stroke:#15746b;stroke-width:1.6;fill:#e3f5ef;stroke-linejoin:round}
+#editor label{margin:10px 0}
+#studio input[type=range]{width:100%;margin:7px 0 0;accent-color:#0b796d;display:block;padding:0;height:18px;cursor:pointer}
+#studio output{float:right;color:#08685f;font-weight:600}
+#studio #erase{color:#a04728;padding:4px;border:none;min-height:28px}
+#stage{padding:0;overflow:hidden;display:flex;flex-direction:column}
+#scene{position:relative;flex:1;min-height:445px}
+#roof3{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#roof3:active{cursor:grabbing}
+.floater,#shaded,#gesture{position:absolute;top:15px;left:15px}
+#shaded,#gesture{background:#fffE;border-radius:9px;padding:8px 10px;font-size:12px;pointer-events:none}
+#shaded{left:auto;right:15px;font-weight:600}
+#gesture{left:50%;top:auto;bottom:12px;transform:translateX(-50%);width:max-content;max-width:95%;text-align:center}
+#transport{padding:20px;gap:18px}
+#transport label{flex:1}
+#studio #animate,#studio #wireBtn{background:#096e64;color:white;border:0}
+#studio #wireBtn{margin-bottom:9px;padding:13px}
+#studio #wireBtn:hover,#studio #animate:hover{background:#07564e}
+#decision small{font-weight:700;letter-spacing:1.3px;font-size:11px;color:#0e7366}
+#studio h2{margin:10px 0;color:#0b665e;font-size:27px}
+#indices>div{margin:16px 0;font-weight:600}
+#indices>div>div{background:#eef2f5;border-radius:8px;margin-top:6px}
+#indices i{display:block;height:9px;background:#245798;border-radius:8px}
+#indices>div+div i{background:#da822c}
+#studio #assume{margin:16px 0}
+#studio #foot{max-width:920px}
+@media(max-width:1080px){#workspace{grid-template-columns:225px 1fr}#decision{grid-column:1/-1}#indices{display:grid;grid-template-columns:1fr 1fr;gap:18px}}
+@media(max-width:740px){#workspace{grid-template-columns:1fr}#stage{grid-row:1}#scene{min-height:390px}#palette{grid-template-columns:repeat(4,1fr)}#studioNav strong{font-size:17px;gap:3px}#studioNav svg{width:23px}#studioNav button{font-size:12px;padding:5px 7px}#studio{padding:16px 10px}#studio h1{font-size:23px}#transport{padding:12px;gap:10px}#transport label,#studio #animate{font-size:12px}#studio #animate{padding:8px}.shead{flex-wrap:wrap}#studio #locationBtn{max-width:100%}#studio #gesture{font-size:11px}#studio #palette button{font-size:11px}}
+#studio #quick{display:none}
+#studio #what{background:#edf7f4;border-radius:10px;padding:10px;color:#164f47}
+#studio #what button{margin-top:7px;padding:5px}
+@media(max-width:1080px){
+ #studio #quick{display:block;width:100%;border-radius:0;color:white;background:#096e64}
+}
+@media(min-width:741px){
+ #studio{padding-top:16px}
+ #workspace{margin-top:14px}
+ #studio hr{margin:10px 0}
+ #studio .sheet:not(#stage){padding:16px}
+ #studio #palette button{padding:5px 2px}
+ #editor label{margin:6px 0}
+ #studio #editor input{margin:3px 0 0}
+ #transport{padding:14px}
+ #studio #hint{font-size:12px}
+}
+#studioNav{position:sticky;top:0;z-index:8}
+#studio #decision{scroll-margin-top:78px}
